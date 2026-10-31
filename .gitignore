@@ -1,0 +1,56 @@
+# ============ JAVA / MAVEN ============
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.log
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.properties
+
+# ============ NODE / ANGULAR ============
+node_modules/
+dist/
+.angular/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+
+# ============ IDE ============
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.DS_Store
+
+# ============ ENV / SECRETS ============
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ============ TERRAFORM ============
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# ============ AWS ============
+.aws/
+
+# ============ DOCKER ============
+docker-compose.override.yml
+
+# ============ OS ============
+Thumbs.db
