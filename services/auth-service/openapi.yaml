@@ -1,0 +1,180 @@
+openapi: 3.0.3
+info:
+  title: Collecta — Auth Service API
+  description: |
+    Microservice d'authentification de la plateforme Collecta.
+    Gère l'inscription, la connexion, le rafraîchissement de session (refresh token),
+    la déconnexion et la publication des clés publiques (JWKS).
+    
+    **Sécurité** : Les mots de passe sont hachés en BCrypt. Les JWT sont signés en RS256
+    et expirent au bout de 15 minutes. Les refresh tokens sont stockés hachés en base de données.
+  version: 1.0.0
+  contact:
+    name: Équipe Collecta - Aya BOUIBAUAN
+servers:
+  - url: http://localhost:8080
+    description: Développement local
+  - url: http://collecta.local/api/v1
+    description: Environnement Kubernetes (via Ingress)
+
+tags:
+  - name: Authentication
+    description: Gestion de l'identité et des sessions
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [Authentication]
+      summary: Inscription d'un nouvel utilisateur
+      description: Crée un compte utilisateur, hache le mot de passe en BCrypt et retourne une paire de tokens (access + refresh).
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Inscription réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Email déjà utilisé ou corps de requête invalide (email mal formé, mot de passe < 8 caractères)
+
+  /api/v1/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Connexion d'un utilisateur
+      description: Vérifie les identifiants et retourne une paire de tokens.
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Identifiants invalides (email inconnu ou mot de passe incorrect)
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Authentication]
+      summary: Rafraîchir le token d'accès
+      description: Utilise un refresh token valide pour générer un nouveau JWT (access token). Le refresh token est conservé.
+      operationId: refresh
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  example: "8f35a069-a807-43a9-b647-8d74b66f1b72-ca10b1f7-0e5c-4beb-b585-14dfe325c54b"
+      responses:
+        '200':
+          description: Nouveau token d'accès généré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '500':
+          description: Refresh token invalide, expiré ou révoqué
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Déconnexion de l'utilisateur
+      description: Révoque le refresh token fourni. Le token ne pourra plus être utilisé pour rafraîchir une session.
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  example: "8f35a069-a807-43a9-b647-8d74b66f1b72-ca10b1f7-0e5c-4beb-b585-14dfe325c54b"
+      responses:
+        '200':
+          description: Déconnexion réussie, token révoqué
+        '400':
+          description: Refresh token manquant dans le corps de la requête
+
+  /.well-known/jwks.json:
+    get:
+      tags: [Authentication]
+      summary: Obtenir les clés publiques (JWKS)
+      description: |
+        Expose la clé publique RSA au format JSON Web Key Set (JWKS).
+        Utilisé par les autres microservices pour vérifier la signature des JWT émis par auth-service.
+      operationId: getJwks
+      responses:
+        '200':
+          description: Ensemble de clés publiques
+          content:
+            application/json:
+              schema:
+                type: object
+                example:
+                  keys:
+                    - kty: RSA
+                      e: AQAB
+                      kid: auth-key-1
+                      n: "q8kkoBv33ccrhohZSTpMqzyy8Y4Pr2deU76CdfQd2NEZPoUfXc2NrzlskcxIeXL7hkKmpKaFIlaFSNtZbSPHwDlOd-grpMFBYUVzki5JILy26TJzdro_s2tw2-pOSLwSto2KcRavfhG0-5YOEngIydetPRjpSREoDRQZ2brVADH7KuaqhYFqytavBX7VhNzNN4ZqNY9IqeQeVLMMpU8Mw3LcDcs9gtZ8UjHTiEIT6TFkenbin2wmB13L2PAP_-K_-4-xGAWX5INhEmoiEIAaK_m8ZtveL73XG5SI21EsVOa2ZkmQxT-iE30wHzWcUPP8jqXM9RkTfNwWOgPq-1hJFw"
+
+components:
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: "aya@collecta.com"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: "password123"
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: "aya@collecta.com"
+        password:
+          type: string
+          format: password
+          example: "password123"
+
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT signé en RS256, valable 15 minutes
+          example: "eyJhbGciOiJSUzI1NiJ9..."
+        refreshToken:
+          type: string
+          description: Token opaque (UUID) stocké haché en base, valable 7 jours
+          example: "8f35a069-a807-43a9-b647-8d74b66f1b72-ca10b1f7-0e5c-4beb-b585-14dfe325c54b"
