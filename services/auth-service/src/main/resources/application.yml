@@ -5,9 +5,9 @@ spring:
   application:
     name: auth-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/auth_db}
-    username: ${DB_USER:collecta}
-    password: ${DB_PASSWORD:collecta_password}
+    url: jdbc:postgresql://localhost:5433/auth_db
+    username: collecta
+    password: collecta_password
   jpa:
     hibernate:
       ddl-auto: validate
