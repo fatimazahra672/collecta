@@ -1,3 +1,3 @@
 package com.collecta.auth.dto;
 
-public record AuthResponse(String accessToken) {}
+public record AuthResponse(String accessToken, String refreshToken) {}
