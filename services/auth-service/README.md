@@ -273,6 +273,17 @@ Les endpoints Actuator exposés sont :
 - `/actuator/info` — informations sur l'application ;
 - `/actuator/prometheus` — métriques destinées à Prometheus.
 
+## CI/CD
+
+Ce service est testé et construit automatiquement par GitHub Actions lors des pull requests vers `main` et des pushs sur `main`.
+
+- **Workflow** : [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
+- **Déclencheur** : modifications apportées à `services/auth-service/`
+- **Étapes** : Java 21, génération des clés RSA, tests, rapport JaCoCo et build Docker
+- **Statut** : ✅ Vert
+
+Le workflow filtre les fichiers modifiés afin de ne reconstruire que les services concernés.
+
 ## État du projet
 
 ### Implémenté
@@ -289,6 +300,7 @@ Les endpoints Actuator exposés sont :
 - [x] Dockerfile multi-stage avec utilisateur non-root et health check
 - [x] Contrat OpenAPI
 - [x] Tests unitaires
+- [x] Workflow CI GitHub Actions pour les tests, JaCoCo et le build Docker
 
 ### À venir
 
@@ -297,7 +309,6 @@ Les endpoints Actuator exposés sont :
 - [ ] Tests d'intégration avec Testcontainers et PostgreSQL
 - [ ] Vérification de la couverture JaCoCo avec Java 21
 - [ ] Métriques métier (par exemple, nombre d'inscriptions)
-- [ ] Intégration au pipeline CI/CD GitHub Actions
 
 ## Definition of Done
 
@@ -308,7 +319,7 @@ Conformément au cahier des charges §18 :
 - [x] Image Docker se construit (multi-stage, non-root)
 - [x] Le service démarre avec `docker compose up` (testé)
 - [x] Les métriques et logs sont exposés via Actuator
-- [ ] Le pipeline CI est vert (en cours — chantier D3)
+- [x] Le pipeline CI GitHub Actions est vert
 - [ ] Les manifests Kubernetes sont fournis (avec B)
 - [ ] Le dashboard Grafana est configuré (avec C)
 
