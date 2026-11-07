@@ -1,16 +1,15 @@
-# Remplacer les @pseudo par les vrais pseudos GitHub de l'équipe
-/services/auth-service/   @fatimazahra672
-/services/user-service/   @fatimazahra672
-/services/media-service/  @fatimazahra672
-/frontend/                @fatimazahra672
+/services/auth-service/   @N-ostalgia
+/services/user-service/   @N-ostalgia
+/services/media-service/  @N-ostalgia
+/frontend/                @ostalgia
 
-/services/collection-service/ @N-ostalgia
-/services/item-service/       @N-ostalgia
-/deploy/                      @N-ostalgia
+/services/collection-service/ @N-RACHIDAAMOURAK
+/services/item-service/       @N-RACHIDAAMOURAK
+/deploy/                      @N-RACHIDAAMOURAK
 
-/services/gateway-service/    @RACHIDAAMOURAK
-/services/insights-service/   @RACHIDAAMOURAK
-/monitoring/                  @RACHIDAAMOURAK
+/services/gateway-service/    @fatimazahra672
+/services/insights-service/   @fatimazahra672
+/monitoring/                  @fatimazahra672
 
 # Règle globale : toute PR doit être validée par au moins un autre membre
 * @fatimazahra672 @N-ostalgia @RACHIDAAMOURAK
