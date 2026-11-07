@@ -116,3 +116,61 @@ jobs:
       - name: Build Docker image
         working-directory: services/auth-service
         run: docker build -t collecta/auth-service:${{ github.sha }} .
+
+  # ============================================================
+  # JOB 3 : Build — gateway-service (sans tests pour l'instant)
+  # ============================================================
+  gateway-service:
+    name: Build — gateway-service
+    needs: changes
+    if: ${{ needs.changes.outputs.gateway == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build (sans tests)
+        working-directory: services/gateway-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean package -DskipTests=true
+
+      - name: Build Docker image
+        working-directory: services/gateway-service
+        run: docker build -t collecta/gateway-service:${{ github.sha }} .
+
+  # ============================================================
+  # JOB 4 : Build — insights-service (sans tests pour l'instant)
+  # ============================================================
+  insights-service:
+    name: Build — insights-service
+    needs: changes
+    if: ${{ needs.changes.outputs.insights == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build (sans tests)
+        working-directory: services/insights-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean package -DskipTests=true
+
+      - name: Build Docker image
+        working-directory: services/insights-service
+        run: docker build -t collecta/insights-service:${{ github.sha }} .
