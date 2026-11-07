@@ -1,14 +1,13 @@
-
 services:
   # --- BASES DE DONNÉES ---
   postgres-auth:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: collecta
+      POSTGRES_PASSWORD: collecta_password
       POSTGRES_DB: auth_db
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata_auth:/var/lib/postgresql/data
     profiles: ["dev", "app"]
@@ -20,7 +19,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: insights_db
     ports:
-      - "5433:5432"
+      - "5434:5432"
     volumes:
       - pgdata_insights:/var/lib/postgresql/data
     profiles: ["dev", "app"]
@@ -39,7 +38,7 @@ services:
       - minio_data:/data
     profiles: ["dev", "app"]
 
-  # --- MONITORING (Votre chantier !) ---
+  # --- MONITORING ---
   prometheus:
     image: prom/prometheus:latest
     ports:
