@@ -1,0 +1,81 @@
+openapi: 3.0.3
+info:
+  title: Collecta - Collection Service API
+  description: CRUD des collections, controle de propriete (owner_id = sub du JWT) et partage public par share_token.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8082
+    description: Developpement local
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/collections:
+    get:
+      summary: Lister MES collections (paginé)
+      parameters:
+        - {name: page, in: query, schema: {type: integer, default: 0}}
+        - {name: size, in: query, schema: {type: integer, default: 20, maximum: 100}}
+      responses:
+        '200': {description: Page de collections}
+        '401': {description: JWT absent ou invalide}
+    post:
+      summary: Creer une collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CollectionRequest'}
+      responses:
+        '201': {description: Collection creee}
+        '400': {description: Donnees invalides (problem+json)}
+  /api/v1/collections/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Detail d'une collection
+      responses:
+        '200': {description: OK}
+        '404': {description: Inexistante OU appartenant a un autre utilisateur}
+    patch:
+      summary: Modifier (champs absents = inchanges)
+      responses:
+        '200': {description: OK}
+        '404': {description: Introuvable}
+    delete:
+      summary: Supprimer
+      responses:
+        '204': {description: Supprimee}
+        '404': {description: Introuvable}
+  /api/v1/collections/{id}/share:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Activer / regenerer le lien de partage (token 256 bits ; l'ancien lien est revoque)
+      responses:
+        '200': {description: Token et chemin public}
+        '404': {description: Introuvable}
+    delete:
+      summary: Revoquer le partage
+      responses:
+        '204': {description: Partage coupe}
+        '404': {description: Introuvable}
+  /api/v1/public/collections/{shareToken}:
+    get:
+      summary: Vue publique d'une collection partagee (SANS JWT, aucune donnee privee)
+      security: []
+      parameters:
+        - {name: shareToken, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Collection publique}
+        '404': {description: Token inconnu ou revoque}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    CollectionRequest:
+      type: object
+      required: [name, type]
+      properties:
+        name: {type: string, maxLength: 120}
+        description: {type: string, maxLength: 2000}
+        type: {type: string, maxLength: 32, example: BOOK}
