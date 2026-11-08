@@ -198,3 +198,49 @@ jobs:
       - name: Build Docker image
         working-directory: services/media-service
         run: docker build -t collecta/media-service:${{ github.sha }} .
+
+  # ============================================================
+  # JOB 5 : Build & Tests — item-service
+  # (les tests d'intégration utilisent Testcontainers : Docker est disponible sur ubuntu-latest)
+  # ============================================================
+  item-service:
+    name: Build & Test — item-service
+    needs: changes
+    if: ${{ needs.changes.outputs.item == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build & tests
+        working-directory: services/item-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean verify
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: item-service-test-reports
+          path: services/item-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Publier le rapport JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: item-service-jacoco-report
+          path: services/item-service/target/site/jacoco/
+          retention-days: 7
+
+      - name: Build Docker image
+        working-directory: services/item-service
+        run: docker build -t collecta/item-service:${{ github.sha }} .        
