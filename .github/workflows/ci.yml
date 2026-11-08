@@ -118,7 +118,179 @@ jobs:
         run: docker build -t collecta/auth-service:${{ github.sha }} .
 
   # ============================================================
-  # JOB 3 : Build — gateway-service (sans tests pour l'instant)
+  # JOB 3 : Build & Tests — user-service
+  # ============================================================
+  user-service:
+    name: Build & Test — user-service
+    needs: changes
+    if: ${{ needs.changes.outputs.user == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build & tests
+        working-directory: services/user-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean verify -DskipTests=false
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: user-service-test-reports
+          path: services/user-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Publier le rapport JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: user-service-jacoco-report
+          path: services/user-service/target/site/jacoco/
+          retention-days: 7
+
+      - name: Build Docker image
+        working-directory: services/user-service
+        run: docker build -t collecta/user-service:${{ github.sha }} .
+
+  # ============================================================
+  # JOB 4 : Build & Tests — media-service
+  # ============================================================
+  media-service:
+    name: Build & Test — media-service
+    needs: changes
+    if: ${{ needs.changes.outputs.media == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build & tests
+        working-directory: services/media-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean verify -DskipTests=false
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-service-test-reports
+          path: services/media-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Build Docker image
+        working-directory: services/media-service
+        run: docker build -t collecta/media-service:${{ github.sha }} .
+
+  # ============================================================
+  # JOB 5 : Build & Tests — item-service
+  # ============================================================
+  item-service:
+    name: Build & Test — item-service
+    needs: changes
+    if: ${{ needs.changes.outputs.item == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build & tests
+        working-directory: services/item-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean verify
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: item-service-test-reports
+          path: services/item-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Publier le rapport JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: item-service-jacoco-report
+          path: services/item-service/target/site/jacoco/
+          retention-days: 7
+
+      - name: Build Docker image
+        working-directory: services/item-service
+        run: docker build -t collecta/item-service:${{ github.sha }} .
+
+  # ============================================================
+  # JOB 6 : Build & Tests — collection-service
+  # ============================================================
+  collection-service:
+    name: Build & Test — collection-service
+    needs: changes
+    if: ${{ needs.changes.outputs.collection == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build & tests
+        working-directory: services/collection-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean verify
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-service-test-reports
+          path: services/collection-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Publier le rapport JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-service-jacoco-report
+          path: services/collection-service/target/site/jacoco/
+          retention-days: 7
+
+      - name: Build Docker image
+        working-directory: services/collection-service
+        run: docker build -t collecta/collection-service:${{ github.sha }} .
+
+  # ============================================================
+  # JOB 7 : Build — gateway-service (sans tests pour l'instant)
   # ============================================================
   gateway-service:
     name: Build — gateway-service
@@ -147,7 +319,7 @@ jobs:
         run: docker build -t collecta/gateway-service:${{ github.sha }} .
 
   # ============================================================
-  # JOB 4 : Build — insights-service (sans tests pour l'instant)
+  # JOB 8 : Build — insights-service (sans tests pour l'instant)
   # ============================================================
   insights-service:
     name: Build — insights-service

@@ -1,0 +1,101 @@
+package com.collecta.item.service;
+
+import com.collecta.item.dto.ItemRequest;
+import com.collecta.item.dto.ItemResponse;
+import com.collecta.item.dto.ItemUpdateRequest;
+import com.collecta.item.dto.PageResponse;
+import com.collecta.item.dto.PublicItemResponse;
+import com.collecta.item.entity.Item;
+import com.collecta.item.exception.NotFoundException;
+import com.collecta.item.repository.ItemRepository;
+import com.collecta.item.repository.ItemSearchRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+/**
+ * Logique metier des elements. La verification "la collection appartient-elle a l'utilisateur ?" (appel REST
+ * vers collection-service) est faite par le controleur AVANT d'entrer ici, pour ne pas garder une
+ * transaction base de donnees ouverte pendant un appel reseau.
+ */
+@Service
+public class ItemService {
+
+    private final ItemRepository items;
+    private final ItemSearchRepository search;
+    private final TagService tags;
+    private final ItemMapper mapper;
+
+    public ItemService(ItemRepository items, ItemSearchRepository search, TagService tags, ItemMapper mapper) {
+        this.items = items;
+        this.search = search;
+        this.tags = tags;
+        this.mapper = mapper;
+    }
+
+    @Transactional
+    public ItemResponse create(UUID ownerId, UUID collectionId, ItemRequest r) {
+        Item item = new Item();
+        item.setOwnerId(ownerId);
+        item.setCollectionId(collectionId);
+        item.setTitle(r.title().trim());
+        item.setSubtitle(r.subtitle());
+        item.setCreator(r.creator());
+        item.setCoverMediaId(r.coverMediaId());
+        item.setRating(r.rating());
+        item.setStatus(r.status());
+        item.setNotes(r.notes());
+        item.setMetadata(mapper.metadataToJson(r.metadata()));
+        item.setTags(tags.resolve(ownerId, r.tags()));
+        return mapper.toResponse(items.save(item));
+    }
+
+    /** Filtre uniquement sur owner_id (colonne dupliquee) : aucun appel inter-service pour lire. */
+    @Transactional(readOnly = true)
+    public PageResponse<ItemResponse> list(UUID ownerId, UUID collectionId, String tag, String q, String sort,
+                                           int page, int size) {
+        int p = Math.max(page, 0);
+        int s = Math.min(Math.max(size, 1), 100);
+        var result = search.search(ownerId, collectionId, tag, q, sort, p, s);
+        int totalPages = (int) Math.ceil(result.total() / (double) s);
+        return new PageResponse<>(result.items().stream().map(mapper::toResponse).toList(), p, s, result.total(), totalPages);
+    }
+
+    @Transactional(readOnly = true)
+    public ItemResponse get(UUID ownerId, UUID id) {
+        return mapper.toResponse(findOwned(ownerId, id));
+    }
+
+    @Transactional
+    public ItemResponse update(UUID ownerId, UUID id, ItemUpdateRequest r) {
+        Item item = findOwned(ownerId, id);
+        if (r.title() != null) item.setTitle(r.title().trim());
+        if (r.subtitle() != null) item.setSubtitle(r.subtitle());
+        if (r.creator() != null) item.setCreator(r.creator());
+        if (r.coverMediaId() != null) item.setCoverMediaId(r.coverMediaId());
+        if (r.rating() != null) item.setRating(r.rating());
+        if (r.status() != null) item.setStatus(r.status());
+        if (r.notes() != null) item.setNotes(r.notes());
+        if (r.metadata() != null) item.setMetadata(mapper.metadataToJson(r.metadata()));
+        if (r.tags() != null) item.setTags(tags.resolve(ownerId, r.tags()));
+        return mapper.toResponse(items.save(item));
+    }
+
+    @Transactional
+    public void delete(UUID ownerId, UUID id) {
+        items.delete(findOwned(ownerId, id));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<PublicItemResponse> listPublic(UUID collectionId, int page, int size) {
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by("title"));
+        return PageResponse.of(items.findByCollectionId(collectionId, pageable), mapper::toPublicResponse);
+    }
+
+    private Item findOwned(UUID ownerId, UUID id) {
+        return items.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> new NotFoundException("Element introuvable"));
+    }
+}

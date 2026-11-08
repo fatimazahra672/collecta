@@ -1,0 +1,180 @@
+
+openapi: 3.0.3
+info:
+  title: Collecta — User Service API
+  description: |
+    Microservice de gestion des profils utilisateurs de la plateforme Collecta.
+    
+    **Sécurité** : Ce service fait confiance à la `gateway-service` qui valide le JWT
+    et injecte l'UUID de l'utilisateur dans le header `X-User-Id`.
+  version: 1.0.0
+  contact:
+    name: Équipe Collecta - Personne A
+servers:
+  - url: http://localhost:8081
+    description: Développement local
+  - url: http://collecta.local/api/v1
+    description: Environnement Kubernetes (via Ingress)
+
+tags:
+  - name: Users
+    description: Gestion des profils utilisateurs
+
+paths:
+  /api/v1/users:
+    post:
+      tags: [Users]
+      summary: Créer un profil utilisateur
+      description: Appelé par `auth-service` lors de l'inscription ou par la gateway.
+      operationId: createProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileRequest'
+      responses:
+        '200':
+          description: Profil créé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: Données invalides ou username déjà pris
+
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      summary: Récupérer son profil
+      operationId: getMyProfile
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      responses:
+        '200':
+          description: Profil de l'utilisateur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '404':
+          description: Profil non trouvé
+    patch:
+      tags: [Users]
+      summary: Modifier son profil
+      operationId: updateMyProfile
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Profil mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+        '404':
+          description: Profil non trouvé
+    delete:
+      tags: [Users]
+      summary: Supprimer son compte
+      operationId: deleteMyProfile
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      responses:
+        '204':
+          description: Compte supprimé
+        '404':
+          description: Profil non trouvé
+
+  /api/v1/users/me/avatar:
+    patch:
+      tags: [Users]
+      summary: Associer un avatar à son profil
+      operationId: updateAvatar
+      parameters:
+        - $ref: '#/components/parameters/UserIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mediaId]
+              properties:
+                mediaId:
+                  type: string
+                  format: uuid
+                  example: "22222222-2222-2222-2222-222222222222"
+      responses:
+        '200':
+          description: Avatar mis à jour
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+
+components:
+  parameters:
+    UserIdHeader:
+      name: X-User-Id
+      in: header
+      required: true
+      description: UUID de l'utilisateur injecté par la gateway après validation du JWT
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    CreateProfileRequest:
+      type: object
+      required: [userId, email, username]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+        email:
+          type: string
+          format: email
+
+    ProfileResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        avatarMediaId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
