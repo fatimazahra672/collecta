@@ -1,4 +1,3 @@
-
 services:
   # --- BASES DE DONNÉES ---
   postgres-auth:
@@ -24,6 +23,80 @@ services:
     volumes:
       - pgdata_insights:/var/lib/postgresql/data
     profiles: ["dev", "app"]
+
+  postgres-collections:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: collections_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata_collections:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d collections_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    profiles: ["dev", "app"]
+
+  postgres-items:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: items_db
+    ports:
+      - "5435:5432"
+    volumes:
+      - pgdata_items:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d items_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    profiles: ["dev", "app"]
+
+  # --- MICROSERVICES (Personne B) ---
+  # Les JWT sont validés avec le JWKS d'auth-service. Tant qu'auth-service n'est pas dans ce fichier,
+  # on le joint sur la machine hôte (auth-service lancé avec mvnw sur le port 8080).
+  collection-service:
+    build: ./services/collection-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres-collections:5432/collections_db
+      DB_USER: user
+      DB_PASSWORD: password
+      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres-collections:
+        condition: service_healthy
+    mem_limit: 512m
+    profiles: ["app"]
+
+  item-service:
+    build: ./services/item-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres-items:5432/items_db
+      DB_USER: user
+      DB_PASSWORD: password
+      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+      COLLECTION_SERVICE_URL: http://collection-service:8082
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres-items:
+        condition: service_healthy
+      collection-service:
+        condition: service_started
+    mem_limit: 512m
+    profiles: ["app"]
 
   # --- STOCKAGE ---
   minio:
@@ -61,5 +134,7 @@ services:
 volumes:
   pgdata_auth:
   pgdata_insights:
+  pgdata_collections:
+  pgdata_items:
   minio_data:
   grafana_data:
