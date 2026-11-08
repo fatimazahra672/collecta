@@ -35,8 +35,8 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - `services/auth-service/` : service d'authentification et gestion JWT
 - `services/user-service/` : gestion des profils utilisateurs
 - `services/media-service/` : upload et stockage de médias / avatars
-- `services/collection-service/` : gestion des collections
-- `services/item-service/` : gestion des objets/items d'une collection
+- `services/collection-service/` : gestion des collections (CRUD, contrôle de propriété, partage public) — port 8082, base `collections_db`
+- `services/item-service/` : gestion des objets/items d'une collection (métadonnées JSONB, tags, recherche full-text + trigram) — port 8083, base `items_db`
 - `services/gateway-service/` : point d'entrée unique / routage
 - `services/insights-service/` : statistiques et analyses
 - `frontend/` : application cliente
@@ -56,8 +56,8 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - [x] Service `user-service` avec configuration, tests et Dockerfile
 - [x] Service `media-service` avec configuration, tests, Dockerfile et contrat OpenAPI
 - [ ] Service `gateway-service` finalisé et intégré à la chaîne complète
-- [ ] Service `collection-service` finalisé
-- [ ] Service `item-service` finalisé
+- [x] Service `collection-service` : CRUD, contrôle de propriété, partage public, tests, Dockerfile et contrat OpenAPI
+- [x] Service `item-service` : CRUD, JSONB, tags, recherche, résilience (timeout / retry / circuit breaker), tests, Dockerfile et contrat OpenAPI
 - [ ] Service `insights-service` finalisé
 - [ ] Frontend intégré dans l'architecture globale
 - [ ] Déploiement Kubernetes complet et validé
@@ -72,7 +72,7 @@ Elle suit le principe suivant :
 - détection des services modifiés ;
 - exécution des jobs uniquement pour les services impactés ;
 - build Maven ;
-- exécution des tests ;
+- exécution des tests (unitaires et intégration Testcontainers) et contrôle de couverture JaCoCo ;
 - publication des rapports ;
 - build de l'image Docker associée.
 
@@ -130,6 +130,46 @@ cd services/media-service
 ./mvnw spring-boot:run
 ```
 
+### Lancer collection-service et item-service
+
+Chaque service a sa base PostgreSQL (`postgres-collections` sur le port 5434, `postgres-items` sur le port 5435). Pour démarrer les deux bases :
+
+```bash
+docker compose --profile dev up -d postgres-collections postgres-items
+```
+
+Les services lisent `DB_URL`, `DB_USER` et `DB_PASSWORD` (variables d'environnement). Pour utiliser les bases Docker ci-dessus (utilisateur `user`, mot de passe `password`), créez un fichier local `src/main/resources/application-local.yml` (ignoré par Git) :
+
+```yaml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5434/collections_db   # 5435 / items_db pour item-service
+    username: user
+    password: password
+```
+
+puis lancez avec le profil `local` :
+
+```bash
+cd services/collection-service
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Les JWT sont validés avec le JWKS d'`auth-service` (`JWKS_URI`, par défaut `http://localhost:8080/.well-known/jwks.json`).
+
+Pour construire et lancer les deux services dans Docker :
+
+```bash
+docker compose --profile app up -d --build collection-service item-service
+```
+
+### Lancer les tests
+
+```bash
+./mvnw test     # tests unitaires
+./mvnw verify   # + tests d'intégration (Docker requis) + couverture JaCoCo
+```
+
 ## Documentation technique
 
 Les services contiennent généralement leur propre README et leur contrat OpenAPI :
@@ -137,6 +177,8 @@ Les services contiennent généralement leur propre README et leur contrat OpenA
 - `services/auth-service/README.md`
 - `services/user-service/README.md`
 - `services/media-service/README.md`
+- `services/collection-service/README.md`
+- `services/item-service/README.md`
 
 ## Prochaines étapes
 
