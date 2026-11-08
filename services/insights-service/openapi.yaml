@@ -1,0 +1,90 @@
+openapi: 3.0.0
+info:
+  title: Insights Service API
+  description: API pour les statistiques et l'import CSV
+  version: 1.0.0
+paths:
+  /api/v1/stats/overview:
+    get:
+      summary: Obtenir les statistiques globales
+      responses:
+        '200':
+          description: Succès
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalItems:
+                    type: integer
+                  totalCollections:
+                    type: integer
+                  averageRating:
+                    type: number
+                  last30DaysAdded:
+                    type: integer
+
+  /api/v1/imports:
+    post:
+      summary: Lancer un import CSV
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Import créé avec succès
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
+
+  /api/v1/imports/{jobId}:
+    get:
+      summary: Suivre la progression d'un import
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Statut de l'import
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportJob'
+        '404':
+          description: Tâche introuvable
+
+components:
+  schemas:
+    ImportJob:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        source:
+          type: string
+        totalRows:
+          type: integer
+        processedRows:
+          type: integer
+        errorMessage:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
