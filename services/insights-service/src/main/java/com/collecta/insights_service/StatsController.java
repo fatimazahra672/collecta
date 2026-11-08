@@ -13,7 +13,6 @@ public class StatsController {
 
     private final StatsService statsService;
 
-    // Injection du service via le constructeur
     public StatsController(StatsService statsService) {
         this.statsService = statsService;
     }

@@ -40,7 +40,7 @@ La configuration se trouve dans le fichier :
 
 ## Démarrage local
 
-Pour lancer le service sur le port **8082** :
+Pour lancer le service sur le port **8084** :
 
 ```bash
 # Sous Windows (PowerShell ou CMD)
@@ -64,7 +64,7 @@ Les routes sont accessibles via la Gateway sur le port 8081.
 
 Pour tester l'import via Postman (à travers la Gateway) :
 
-1. **Méthode** : `POST` sur `http://localhost:8081/api/v1/imports`
+1. **Méthode** : `POST` sur `http://localhost:8083/api/v1/imports`
 2. **Body** : `form-data` avec la clé `file` et un fichier CSV en valeur.
 3. Vous recevrez un JSON avec un `id` (jobId) et un statut `PROCESSING`.
 4. Attendez 5 secondes, puis faites un `GET` sur `/api/v1/imports/{jobId}` pour voir le statut passer à `COMPLETED`.

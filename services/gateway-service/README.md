@@ -17,11 +17,11 @@ La Gateway est le seul point d'exposition externe de l'application. Elle reçoit
 Routes configurées actuellement :
 
 | Chemin | Service cible | Port |
-|---|---|---|
+|---|---|------|
 | `/api/v1/auth/**` | `auth-service` | 8080 |
 | `/.well-known/jwks.json` | `auth-service` | 8080 |
-| `/api/v1/stats/**` | `insights-service` | 8082 |
-| `/api/v1/imports/**` | `insights-service` | 8082 |
+| `/api/v1/stats/**` | `insights-service` | 8084 |
+| `/api/v1/imports/**` | `insights-service` | 8084 |
 
 ## Configuration
 
@@ -37,7 +37,7 @@ La configuration des routes se trouve dans le fichier :
 
 ## Démarrage local
 
-Pour lancer le service sur le port **8081** :
+Pour lancer le service sur le port **8083** :
 
 ```bash
 # Sous Windows (PowerShell ou CMD)
@@ -52,7 +52,7 @@ Pour lancer le service sur le port **8081** :
 Une fois le service démarré, vérifiez que les routes sont correctement chargées via l'endpoint Actuator :
 
 ```
-GET http://localhost:8081/actuator/gateway/routes
+GET http://localhost:8083/actuator/gateway/routes
 ```
 
 ## Observabilité
