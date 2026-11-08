@@ -244,3 +244,49 @@ jobs:
       - name: Build Docker image
         working-directory: services/item-service
         run: docker build -t collecta/item-service:${{ github.sha }} .        
+
+  # ============================================================
+  # JOB 5 : Build & Tests — collection-service
+  # (les tests d'intégration utilisent Testcontainers : Docker est disponible sur ubuntu-latest)
+  # ============================================================
+  collection-service:
+    name: Build & Test — collection-service
+    needs: changes
+    if: ${{ needs.changes.outputs.collection == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build & tests
+        working-directory: services/collection-service
+        run: |
+          chmod +x mvnw
+          ./mvnw -B clean verify
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-service-test-reports
+          path: services/collection-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Publier le rapport JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collection-service-jacoco-report
+          path: services/collection-service/target/site/jacoco/
+          retention-days: 7
+
+      - name: Build Docker image
+        working-directory: services/collection-service
+        run: docker build -t collecta/collection-service:${{ github.sha }} .        
