@@ -4,14 +4,22 @@ server:
 spring:
   application:
     name: gateway-service
-  servlet:
-    multipart:
-      max-file-size: 10MB
-      max-request-size: 10MB
+
+  # --- SÉCURITÉ ---
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:8080/.well-known/jwks.json
+
+  # --- TAILLE MAX DES CORPS DE REQUÊTE (WebFlux) ---
+  codec:
+    max-in-memory-size: 10MB
+
+  # --- ROUTES ---
   cloud:
     gateway:
       routes:
-        # --- SERVICES DE LA PERSONNE A ---
         - id: auth-service
           uri: http://localhost:8080
           predicates:
@@ -32,7 +40,6 @@ spring:
           predicates:
             - Path=/api/v1/media/**
 
-        # --- SERVICES DE LA PERSONNE B ---
         - id: collection-service
           uri: http://localhost:8086
           predicates:
@@ -43,7 +50,6 @@ spring:
           predicates:
             - Path=/api/v1/items/**
 
-        # --- VOS SERVICES (PERSONNE C) ---
         - id: insights-service
           uri: http://localhost:8084
           predicates:
@@ -62,3 +68,9 @@ management:
   endpoint:
     gateway:
       enabled: true
+
+# --- LOGS (au niveau racine, pas sous management) ---
+logging:
+  level:
+    org.springframework.security: TRACE
+    org.springframework.security.oauth2: TRACE

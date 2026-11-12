@@ -22,3 +22,9 @@ management:
     web:
       exposure:
         include: health,info,prometheus
+
+logging:
+  level:
+    com.collecta.insights_service: DEBUG
+    org.springframework.web: DEBUG
+    org.hibernate.SQL: DEBUG
