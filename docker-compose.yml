@@ -19,7 +19,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: insights_db
     ports:
-      - "5434:5432"
+      - "5434:5432" # Port pour l'Insights
     volumes:
       - pgdata_insights:/var/lib/postgresql/data
     profiles: ["dev", "app"]
@@ -31,7 +31,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: collections_db
     ports:
-      - "5434:5432"
+      - "5435:5432" # Port modifié pour éviter le conflit
     volumes:
       - pgdata_collections:/var/lib/postgresql/data
     healthcheck:
@@ -48,7 +48,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: items_db
     ports:
-      - "5435:5432"
+      - "5436:5432" # Port modifié pour éviter le conflit
     volumes:
       - pgdata_items:/var/lib/postgresql/data
     healthcheck:
@@ -59,8 +59,6 @@ services:
     profiles: ["dev", "app"]
 
   # --- MICROSERVICES (Personne B) ---
-  # Les JWT sont validés avec le JWKS d'auth-service. Tant qu'auth-service n'est pas dans ce fichier,
-  # on le joint sur la machine hôte (auth-service lancé avec mvnw sur le port 8080).
   collection-service:
     build: ./services/collection-service
     environment:
@@ -118,10 +116,10 @@ services:
     ports:
       - "9090:9090"
     volumes:
-         - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    profiles: [ "dev", "monitoring" ]
+    profiles: ["dev", "monitoring"]
 
   grafana:
     image: grafana/grafana:latest
