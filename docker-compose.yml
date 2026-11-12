@@ -19,7 +19,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: insights_db
     ports:
-      - "5434:5432" # Port pour l'Insights
+      - "5434:5432"
     volumes:
       - pgdata_insights:/var/lib/postgresql/data
     profiles: ["dev", "app"]
@@ -31,7 +31,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: collections_db
     ports:
-      - "5435:5432" # Port modifié pour éviter le conflit
+      - "5435:5432"
     volumes:
       - pgdata_collections:/var/lib/postgresql/data
     healthcheck:
@@ -48,7 +48,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: items_db
     ports:
-      - "5436:5432" # Port modifié pour éviter le conflit
+      - "5436:5432"
     volumes:
       - pgdata_items:/var/lib/postgresql/data
     healthcheck:
@@ -96,6 +96,35 @@ services:
     mem_limit: 512m
     profiles: ["app"]
 
+  # --- VOS MICROSERVICES (Personne C) ---
+  gateway-service:
+    build: ./services/gateway-service
+    environment:
+      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8085:8085"
+    mem_limit: 512m
+    profiles: ["app"]
+
+  insights-service:
+    build: ./services/insights-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres-insights:5432/insights_db
+      DB_USER: user
+      DB_PASSWORD: password
+      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres-insights:
+        condition: service_started
+    mem_limit: 512m
+    profiles: ["app"]
+
   # --- STOCKAGE ---
   minio:
     image: pgsty/minio:latest
@@ -129,6 +158,27 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=admin
     volumes:
       - grafana_data:/var/lib/grafana
+    profiles: ["dev", "monitoring"]
+
+  # --- LOGS (Loki + Promtail) ---
+  loki:
+    image: grafana/loki:latest
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./monitoring/loki/local-config.yaml:/etc/loki/local-config.yaml
+    profiles: ["dev", "monitoring"]
+
+  promtail:
+    image: grafana/promtail:latest
+    volumes:
+      - ./monitoring/promtail/config.yml:/etc/promtail/config.yml
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
     profiles: ["dev", "monitoring"]
 
 volumes:
