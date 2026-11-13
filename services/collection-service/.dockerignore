@@ -1,3 +1,4 @@
 target/
 .git/
 *.md
+**/application-local.yml
