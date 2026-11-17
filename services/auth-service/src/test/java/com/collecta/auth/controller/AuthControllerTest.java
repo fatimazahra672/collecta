@@ -8,6 +8,7 @@ import com.collecta.auth.entity.RefreshToken;
 import com.collecta.auth.repository.CredentialRepository;
 import com.collecta.auth.service.JwtService;
 import com.collecta.auth.service.RefreshTokenService;
+import com.collecta.auth.service.UserServiceClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -31,6 +32,7 @@ class AuthControllerTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
     @Mock private RefreshTokenService refreshTokenService;
+    @Mock private UserServiceClient userServiceClient;
 
     @InjectMocks
     private AuthController authController;
@@ -96,6 +98,7 @@ class AuthControllerTest {
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertEquals("access.jwt.token", response.getBody().accessToken());
+        verify(userServiceClient).createProfile(userId, credential.getEmail(), "aya");
     }
 
     @Test

@@ -19,8 +19,9 @@ public class ProfileService {
 
     @Transactional
     public ProfileResponse createProfile(CreateProfileRequest request) {
-        if (profileRepository.existsById(request.userId())) {
-            throw new RuntimeException("Profile already exists for this user");
+        var existingProfile = profileRepository.findById(request.userId());
+        if (existingProfile.isPresent()) {
+            return toResponse(existingProfile.get());
         }
         if (profileRepository.existsByUsername(request.username())) {
             throw new RuntimeException("Username already taken");

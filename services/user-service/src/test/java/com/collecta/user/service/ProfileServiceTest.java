@@ -61,13 +61,14 @@ class ProfileServiceTest {
     }
 
     @Test
-    void createProfile_shouldThrowIfUserExists() {
+    void createProfile_shouldReturnExistingProfileForUser() {
         CreateProfileRequest request = new CreateProfileRequest(userId, "aya@collecta.com", "aya");
-        when(profileRepository.existsById(userId)).thenReturn(true);
+        when(profileRepository.findById(userId)).thenReturn(Optional.of(profile));
 
-        RuntimeException ex = assertThrows(RuntimeException.class,
-                () -> profileService.createProfile(request));
-        assertEquals("Profile already exists for this user", ex.getMessage());
+        ProfileResponse response = profileService.createProfile(request);
+
+        assertEquals(userId, response.id());
+        assertEquals("aya", response.username());
         verify(profileRepository, never()).save(any());
     }
 

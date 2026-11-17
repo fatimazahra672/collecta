@@ -17,7 +17,7 @@ import com.collecta.auth.entity.Credential;
 import com.collecta.auth.repository.CredentialRepository;
 import com.collecta.auth.service.JwtService;
 import com.collecta.auth.service.RefreshTokenService;
-
+import com.collecta.auth.service.UserServiceClient;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +30,7 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final UserServiceClient userServiceClient;
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
@@ -46,6 +47,11 @@ public class AuthController {
 
         credentialRepository.save(credential);
         
+        // 👇 NOUVEAU : Appel à user-service pour créer le profil
+        // On génère un username par défaut (partie avant le @)
+        String defaultUsername = request.email().split("@")[0];
+        userServiceClient.createProfile(userId, request.email(), defaultUsername);
+        
         String accessToken = jwtService.generateToken(userId, credential.getRole());
         String refreshToken = refreshTokenService.createRefreshToken(userId);
         
@@ -60,6 +66,9 @@ public class AuthController {
         if (!passwordEncoder.matches(request.password(), credential.getPasswordHash())) {
             return ResponseEntity.status(401).build();
         }
+
+        String defaultUsername = credential.getEmail().split("@")[0];
+        userServiceClient.createProfile(credential.getUserId(), credential.getEmail(), defaultUsername);
 
         String accessToken = jwtService.generateToken(credential.getUserId(), credential.getRole());
         String refreshToken = refreshTokenService.createRefreshToken(credential.getUserId());

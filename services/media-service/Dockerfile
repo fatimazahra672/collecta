@@ -12,6 +12,6 @@ RUN addgroup -S app && adduser -S app -G app
 USER app
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-EXPOSE 8082
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8082/actuator/health || exit 1
+EXPOSE 8088
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8088/actuator/health || exit 1
 ENTRYPOINT ["java","-XX:MaxRAMPercentage=75","-jar","app.jar"]
