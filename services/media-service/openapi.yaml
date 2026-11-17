@@ -9,7 +9,7 @@ info:
   contact:
     name: Équipe Collecta - Personne A
 servers:
-  - url: http://localhost:8082
+  - url: http://localhost:8088
     description: Développement local
   - url: http://collecta.local/api/v1
     description: Environnement Kubernetes (via Ingress)

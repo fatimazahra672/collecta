@@ -91,7 +91,7 @@ docker run --name collecta-postgres-media \
 ./mvnw spring-boot:run
 ```
 
-Le service démarre sur `http://localhost:8082`.
+Le service démarre sur `http://localhost:8088`.
 
 ## API REST
 
@@ -108,7 +108,7 @@ Toutes les routes sont préfixées par `/api/v1/media`.
 ### Exemple : upload d'image
 
 ```bash
-curl -X POST http://localhost:8082/api/v1/media/upload \
+curl -X POST http://localhost:8088/api/v1/media/upload \
   -H "X-User-Id: 11111111-1111-1111-1111-111111111111" \
   -F "file=@photo.jpg"
 ```
@@ -132,7 +132,7 @@ Réponse attendue :
 
 ```bash
 curl -H "X-User-Id: 11111111-1111-1111-1111-111111111111" \
-  http://localhost:8082/api/v1/media/57fb5909-f886-4f6e-9041-b70311d46245
+  http://localhost:8088/api/v1/media/57fb5909-f886-4f6e-9041-b70311d46245
 ```
 
 Réponse : JSON avec `objectKey`, `thumbnailSmallUrl`, `thumbnailLargeUrl` (URLs MinIO signées valables 1h).
@@ -178,7 +178,7 @@ Tests unitaires couvrant `MediaController` et `MediaService` (partiel, car `Mini
 
 ```bash
 docker build -t collecta/media-service:local .
-docker run --rm -p 8082:8082 \
+docker run --rm -p 8088:8088 \
   -e DB_URL=jdbc:postgresql://host.docker.internal:5435/media_db \
   -e MINIO_URL=http://host.docker.internal:9000 \
   collecta/media-service:local
