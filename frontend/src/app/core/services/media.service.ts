@@ -1,0 +1,29 @@
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export interface MediaResponse {
+  id: string;
+  ownerId: string;
+  objectKey: string;
+  contentType: string;
+  size: number;
+  thumbnailSmallUrl: string | null;
+  thumbnailLargeUrl: string | null;
+  createdAt: string;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class MediaService {
+  private readonly API_URL = 'http://localhost:8085/api/v1/media';
+
+  constructor(private http: HttpClient) {}
+
+  upload(file: File): Observable<MediaResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<MediaResponse>(`${this.API_URL}/upload`, formData);
+  }
+}
