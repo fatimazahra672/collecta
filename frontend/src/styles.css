@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: #4F46E5;
+  --color-primary-dark: #3730A3;
+  --color-primary-light: #EEF2FF;
+  --color-primary-border: #C7D2FE;
+  --color-primary-chip-text: #4338CA;
+
+  --color-ink: #111827;
+  --color-text: #374151;
+  --color-muted: #6B7280;
+  --color-subtle: #9CA3AF;
+  --color-border: #E5E7EB;
+  --color-border-strong: #D1D5DB;
+  --color-bg: #F9FAFB;
+  --color-surface: #FFFFFF;
+  --color-overlay: rgba(17, 24, 39, 0.45);
+
+  --color-success: #059669;
+  --color-success-bg: #D1FAE5;
+  --color-success-text: #047857;
+
+  --color-info-bg: #DBEAFE;
+  --color-info-text: #1D4ED8;
+
+  --color-warning-bg: #FEF3C7;
+  --color-warning-text: #B45309;
+  --color-star: #F59E0B;
+  --color-star-empty: #D1D5DB;
+
+  --color-danger: #DC2626;
+  --color-danger-bg: #FEE2E2;
+  --color-danger-text: #991B1B;
+
+  --color-neutral-badge-bg: #F3F4F6;
+  --color-neutral-badge-text: #4B5563;
+
+  --color-note-bg: #FFFBEB;
+  --color-note-border: #FDE68A;
+  --color-note-text: #78350F;
+
+  --cover-1: #818CF8;
+  --cover-2: #F472B6;
+  --cover-3: #34D399;
+  --cover-4: #FBBF24;
+  --cover-5: #60A5FA;
+  --cover-6: #F87171;
+  --cover-7: #A78BFA;
+  --cover-8: #2DD4BF;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
