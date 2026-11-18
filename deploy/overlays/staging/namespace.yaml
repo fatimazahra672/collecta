@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: collecta-staging
+  labels:
+    app.kubernetes.io/part-of: collecta
+    collecta/env: staging

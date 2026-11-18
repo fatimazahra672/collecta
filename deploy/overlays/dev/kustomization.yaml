@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: collecta-dev
+resources:
+  - namespace.yaml
+  - ../../base
+images:
+  - name: collecta/collection-service
+    newTag: dev   # CI: kustomize edit set image collecta/collection-service=...:<commit SHA>
+  - name: collecta/item-service
+    newTag: dev
+# Secrets de dev (mots de passe d'exemple : à remplacer, ne jamais réutiliser en production)
+secretGenerator:
+  - name: postgres-secret
+    literals:
+      - POSTGRES_PASSWORD=dev-only-password-admin
+      - COLLECTIONS_DB_PASSWORD=dev-only-password-collections
+      - ITEMS_DB_PASSWORD=dev-only-password-items
+  - name: collection-service-secret
+    literals:
+      - DB_USER=collections_user
+      - DB_PASSWORD=dev-only-password-collections
+  - name: item-service-secret
+    literals:
+      - DB_USER=items_user
+      - DB_PASSWORD=dev-only-password-items
