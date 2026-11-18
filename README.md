@@ -26,7 +26,7 @@ Le dépôt contient aujourd’hui un socle de microservices Java Spring Boot, le
 | CI/CD | GitHub Actions |
 | Supervision | Prometheus, Grafana, Loki |
 | Tests | JUnit 5, Mockito, Maven |
-| Déploiement | Kubernetes manifests, Kustomize, overlays |
+| Déploiement | Kubernetes (Minikube), Kustomize (base + overlays dev/staging), Ingress NGINX, HPA |
 
 ## Architecture actuelle
 
@@ -41,7 +41,7 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - `services/insights-service/` : statistiques et analyses
 - `frontend/` : application cliente
 - `monitoring/` : configuration Prometheus, Grafana, Loki
-- `deploy/` : manifests / overlays Kubernetes
+- `deploy/` : manifests Kubernetes (Kustomize : `base/`, `overlays/dev`, `overlays/staging`, `scripts/`)
 - `security/` : éléments de sécurité / scans
 - `tests/` : tests de charge, intégration et résilience
 
@@ -60,6 +60,9 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - [x] Service `item-service` : CRUD, JSONB, tags, recherche, résilience (timeout / retry / circuit breaker), tests, Dockerfile et contrat OpenAPI
 - [ ] Service `insights-service` finalisé
 - [ ] Frontend intégré dans l'architecture globale
+- [x] Base Kubernetes (Kustomize) pour PostgreSQL, `collection-service` et `item-service`, validée sur Minikube (sondes, HPA, PDB, rolling update, Ingress)
+- [ ] Déploiement Kubernetes des autres services (auth, user, media, gateway, insights, MinIO, frontend)
+- [ ] NetworkPolicy et namespace `monitoring` sur Kubernetes
 - [ ] Déploiement Kubernetes complet et validé
 - [ ] Surveillance et alerting complets
 
@@ -76,6 +79,29 @@ Elle suit le principe suivant :
 - publication des rapports ;
 - build de l'image Docker associée.
 
+## Avancement de la Personne B (Rachida Amourak)
+
+Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests Kubernetes (Kustomize, Ingress, HPA, sondes, volumes).
+
+### Fait
+
+- [x] `collection-service` : CRUD, contrôle de propriété (404 si la collection n'appartient pas à l'utilisateur), partage public par token révocable, tests unitaires et d'intégration (Testcontainers), JaCoCo ≥ 70 %, OpenAPI, README
+- [x] `item-service` : CRUD des items, métadonnées JSONB, tags, recherche full-text + trigram, résilience vers `collection-service` (timeouts, retry, circuit breaker, 503), tests, OpenAPI, README
+- [x] Jobs CI `collection-service` et `item-service` dans `.github/workflows/ci.yml`
+- [x] Dockerfiles multi-stage (runtime jlink, utilisateur non-root, HEALTHCHECK), images ≈ 143 Mo (< 250 Mo), `.dockerignore` (aucun secret local dans l'image)
+- [x] Services et bases ajoutés au Docker Compose (profil `app`, limite mémoire 512 Mo)
+- [x] Kubernetes : `deploy/base` + overlays `dev` / `staging` (namespaces `collecta-dev` / `collecta-staging`), PostgreSQL StatefulSet avec PVC, Deployments avec sondes startup / readiness / liveness, HPA (CPU 70 %, 1 à 3 pods), PDB, RollingUpdate (`maxUnavailable: 0`, `maxSurge: 1`), initContainer d'attente de PostgreSQL, Ingress `collecta.local`, `make k8s-up`
+
+### À faire
+
+- [ ] Tests Kubernetes : rolling update sans coupure, rollback (`kubectl rollout undo`), HPA sous charge
+- [ ] Ajouter dans `deploy/` les autres services : `auth-service`, `user-service`, `media-service`, `gateway-service`, `insights-service`, MinIO, frontend (puis Ingress vers le gateway)
+- [ ] Étape de déploiement et de rollback dans la CI (images taguées avec le SHA du commit)
+- [ ] Tests de charge k6, limites CPU dans Docker Compose
+- [ ] Interface Angular des collections et items (liste, grille, détail, tags, recherche, vue publique)
+- [ ] Documentation finale et plan de repli Docker Compose
+- [ ] Avec la Personne C : NetworkPolicy (`deploy/networkpolicies/`) et namespace `monitoring` (`deploy/monitoring/`)
+
 ## Structure du dépôt
 
 ```text
@@ -84,6 +110,11 @@ collecta/
 │   └── workflows/
 │       └── ci.yml
 ├── deploy/
+│   ├── base/
+│   ├── overlays/
+│   │   ├── dev/
+│   │   └── staging/
+│   └── scripts/
 ├── docs/
 ├── frontend/
 ├── monitoring/
@@ -132,7 +163,7 @@ cd services/media-service
 
 ### Lancer collection-service et item-service
 
-Chaque service a sa base PostgreSQL (`postgres-collections` sur le port 5434, `postgres-items` sur le port 5435). Pour démarrer les deux bases :
+Chaque service a sa base PostgreSQL (`postgres-collections` sur le port 5435, `postgres-items` sur le port 5436). Pour démarrer les deux bases :
 
 ```bash
 docker compose --profile dev up -d postgres-collections postgres-items
@@ -143,7 +174,7 @@ Les services lisent `DB_URL`, `DB_USER` et `DB_PASSWORD` (variables d'environnem
 ```yaml
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5434/collections_db   # 5435 / items_db pour item-service
+    url: jdbc:postgresql://localhost:5435/collections_db   # 5436 / items_db pour item-service
     username: user
     password: password
 ```
@@ -162,6 +193,31 @@ Pour construire et lancer les deux services dans Docker :
 ```bash
 docker compose --profile app up -d --build collection-service item-service
 ```
+
+### Déployer sur Kubernetes (Minikube)
+
+Prérequis : Docker Desktop, `minikube`, `kubectl`.
+
+```bash
+make k8s-up                     # ou : sh deploy/scripts/k8s-up.sh dev
+kubectl -n collecta-dev get pods
+```
+
+Le script démarre Minikube (`--cpus=4 --memory=6144 --cni=calico`), active les addons `ingress` et `metrics-server`, construit les images dans Minikube puis applique `deploy/overlays/dev`. Pour accéder à l'API depuis le poste :
+
+```bash
+kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80
+curl -i -H "Host: collecta.local" http://localhost:8080/api/v1/collections   # 401 sans token
+```
+
+Mise à jour et retour arrière :
+
+```bash
+kubectl -n collecta-dev rollout restart deployment/item-service
+kubectl -n collecta-dev rollout undo deployment/item-service
+```
+
+Voir `deploy/README.md` pour la structure et l'ajout d'un service. Les mots de passe des overlays sont des exemples de développement.
 
 ### Lancer les tests
 
@@ -185,7 +241,7 @@ Les services contiennent généralement leur propre README et leur contrat OpenA
 - [ ] compléter les services backend restants
 - [ ] intégrer la gateway avec les services
 - [ ] finaliser le frontend
-- [ ] valider les déploiements Kubernetes
+- [ ] ajouter tous les services au déploiement Kubernetes et le valider (rolling update, rollback, HPA)
 - [ ] sécuriser et automatiser la chaîne de production
 - [ ] enrichir la supervision avec alertes et dashboards
 
