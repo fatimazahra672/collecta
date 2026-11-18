@@ -1,0 +1,34 @@
+# Temporaire : en attendant le gateway-service (Personne C) sur Kubernetes,
+# on route directement vers mes deux services. Le plus long chemin passe en premier.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: collecta
+  labels:
+    app.kubernetes.io/part-of: collecta
+  annotations:
+    nginx.ingress.kubernetes.io/use-regex: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: collecta.local
+      http:
+        paths:
+          - path: /api/v1/collections/[^/]+/items
+            pathType: ImplementationSpecific
+            backend: {service: {name: item-service, port: {number: 8083}}}
+          - path: /api/v1/public/collections/[^/]+/items
+            pathType: ImplementationSpecific
+            backend: {service: {name: item-service, port: {number: 8083}}}
+          - path: /api/v1/items
+            pathType: ImplementationSpecific
+            backend: {service: {name: item-service, port: {number: 8083}}}
+          - path: /api/v1/tags
+            pathType: ImplementationSpecific
+            backend: {service: {name: item-service, port: {number: 8083}}}
+          - path: /api/v1/public/collections
+            pathType: ImplementationSpecific
+            backend: {service: {name: collection-service, port: {number: 8082}}}
+          - path: /api/v1/collections
+            pathType: ImplementationSpecific
+            backend: {service: {name: collection-service, port: {number: 8082}}}

@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - collection-service.yaml
+  - item-service.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: postgres-init
+    files:
+      - init-databases.sh
+  - name: collection-service-config
+    literals:
+      - SERVER_PORT=8082
+      - DB_URL=jdbc:postgresql://postgres:5432/collections_db
+      - JWKS_URI=http://auth-service:8080/.well-known/jwks.json
+  - name: item-service-config
+    literals:
+      - SERVER_PORT=8083
+      - DB_URL=jdbc:postgresql://postgres:5432/items_db
+      - JWKS_URI=http://auth-service:8080/.well-known/jwks.json
+      - COLLECTION_SERVICE_URL=http://collection-service:8082
