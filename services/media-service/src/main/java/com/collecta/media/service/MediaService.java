@@ -1,13 +1,14 @@
 package com.collecta.media.service;
 
 import com.collecta.media.dto.MediaResponse;
+import com.collecta.media.dto.PublicMediaResponse;
 import com.collecta.media.dto.UploadUrlResponse;
 import com.collecta.media.entity.MediaFile;
 import com.collecta.media.repository.MediaFileRepository;
 import io.minio.*;
 import io.minio.http.Method;
-import lombok.RequiredArgsConstructor;
 import net.coobird.thumbnailator.Thumbnails;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +20,20 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Service
-@RequiredArgsConstructor
 public class MediaService {
 
     private final MinioClient minioClient;
+    private final MinioClient minioPublicClient;
     private final MediaFileRepository mediaFileRepository;
+
+    public MediaService(
+            @Qualifier("minioClient") MinioClient minioClient,
+            @Qualifier("minioPublicClient") MinioClient minioPublicClient,
+            MediaFileRepository mediaFileRepository) {
+        this.minioClient = minioClient;
+        this.minioPublicClient = minioPublicClient;
+        this.mediaFileRepository = mediaFileRepository;
+    }
 
     @Value("${minio.bucket-media}")
     private String bucketMedia;
@@ -39,7 +49,7 @@ public class MediaService {
 
         ensureBucketExists(bucketMedia);
 
-        String uploadUrl = minioClient.getPresignedObjectUrl(
+        String uploadUrl = minioPublicClient.getPresignedObjectUrl(
                 GetPresignedObjectUrlArgs.builder()
                         .method(Method.PUT)
                         .bucket(bucketMedia)
@@ -121,7 +131,7 @@ public class MediaService {
         MediaFile mediaFile = mediaFileRepository.findByIdAndOwnerId(id, ownerId)
                 .orElseThrow(() -> new RuntimeException("Media not found"));
 
-        String originalUrl = minioClient.getPresignedObjectUrl(
+        String originalUrl = minioPublicClient.getPresignedObjectUrl(
                 GetPresignedObjectUrlArgs.builder()
                         .method(Method.GET)
                         .bucket(bucketMedia)
@@ -131,12 +141,12 @@ public class MediaService {
         );
 
         String smallUrl = mediaFile.getThumbnailSmallKey() != null ?
-                minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+                minioPublicClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
                         .method(Method.GET).bucket(bucketThumbnails)
                         .object(mediaFile.getThumbnailSmallKey()).expiry(1, TimeUnit.HOURS).build()) : null;
 
         String largeUrl = mediaFile.getThumbnailLargeKey() != null ?
-                minioClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+                minioPublicClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
                         .method(Method.GET).bucket(bucketThumbnails)
                         .object(mediaFile.getThumbnailLargeKey()).expiry(1, TimeUnit.HOURS).build()) : null;
 
@@ -145,6 +155,31 @@ public class MediaService {
                 mediaFile.getContentType(), mediaFile.getSize(),
                 smallUrl, largeUrl, mediaFile.getCreatedAt()
         );
+    }
+
+    public PublicMediaResponse getPublicMedia(UUID id) throws Exception {
+        MediaFile mediaFile = mediaFileRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Media not found"));
+        String originalUrl = minioPublicClient.getPresignedObjectUrl(
+                GetPresignedObjectUrlArgs.builder()
+                        .method(Method.GET)
+                        .bucket(bucketMedia)
+                        .object(mediaFile.getObjectKey())
+                        .expiry(1, TimeUnit.HOURS)
+                        .build()
+        );
+        String smallUrl = mediaFile.getThumbnailSmallKey() != null
+                ? minioPublicClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+                    .method(Method.GET).bucket(bucketThumbnails)
+                    .object(mediaFile.getThumbnailSmallKey()).expiry(1, TimeUnit.HOURS).build())
+                : null;
+        String largeUrl = mediaFile.getThumbnailLargeKey() != null
+                ? minioPublicClient.getPresignedObjectUrl(GetPresignedObjectUrlArgs.builder()
+                    .method(Method.GET).bucket(bucketThumbnails)
+                    .object(mediaFile.getThumbnailLargeKey()).expiry(1, TimeUnit.HOURS).build())
+                : null;
+        return new PublicMediaResponse(
+                mediaFile.getId(), originalUrl, mediaFile.getContentType(), mediaFile.getSize(), smallUrl, largeUrl);
     }
 
     private void ensureBucketExists(String bucket) throws Exception {

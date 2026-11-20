@@ -112,6 +112,12 @@ class ItemApiTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].title").value("Neuromancien"));
 
+        // Recherche texte dans les tags
+        mvc.perform(get("/api/v1/collections/" + col + "/items").with(as(aya)).param("q", "cyberpunk"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Neuromancien"));
+
         // Tri par titre
         mvc.perform(get("/api/v1/collections/" + col + "/items").with(as(aya)).param("sort", "title"))
                 .andExpect(jsonPath("$.content[0].title").value("Dune"));
@@ -123,6 +129,40 @@ class ItemApiTest {
         addItem(aya, col, "{\"title\":\"Secret d'Aya\"}");
 
         mvc.perform(get("/api/v1/collections/" + col + "/items").with(as(sara)))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void collectionCounts_areScopedToOwnerAndRequestedCollections() throws Exception {
+        UUID collection = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID otherCollection = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        addItem(aya, collection, "{\"title\":\"Dune\"}");
+        addItem(aya, collection, "{\"title\":\"Neuromancien\"}");
+        addItem(aya, otherCollection, "{\"title\":\"Fondation\"}");
+
+        mvc.perform(get("/api/v1/items/counts").with(as(aya))
+                        .param("collectionIds", collection + "," + otherCollection))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].collectionId").value(collection.toString()))
+                .andExpect(jsonPath("$[0].itemCount").value(2))
+                .andExpect(jsonPath("$[1].collectionId").value(otherCollection.toString()))
+                .andExpect(jsonPath("$[1].itemCount").value(1));
+
+        mvc.perform(get("/api/v1/items/counts").with(as(sara)).param("collectionIds", collection.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void deletingCollectionItems_removesOnlyTheOwnersItems() throws Exception {
+        UUID collection = UUID.randomUUID();
+        addItem(aya, collection, "{\"title\":\"Dune\"}");
+
+        mvc.perform(delete("/api/v1/collections/" + collection + "/items").with(as(aya)))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/collections/" + collection + "/items").with(as(aya)))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
     }
 

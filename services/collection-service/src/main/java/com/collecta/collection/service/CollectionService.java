@@ -31,10 +31,11 @@ public class CollectionService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<CollectionResponse> list(UUID ownerId, int page, int size) {
+    public PageResponse<CollectionResponse> list(UUID ownerId, String query, int page, int size) {
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "updatedAt"));
-        return PageResponse.of(repository.findByOwnerId(ownerId, pageable), CollectionResponse::from);
+        String normalizedQuery = query == null ? "" : query.trim();
+        return PageResponse.of(repository.searchByOwnerId(ownerId, normalizedQuery, pageable), CollectionResponse::from);
     }
 
     @Transactional
@@ -59,6 +60,15 @@ public class CollectionService {
         if (request.description() != null) c.setDescription(request.description());
         if (request.type() != null) c.setType(request.type().trim().toUpperCase());
         if (request.coverItemId() != null) c.setCoverItemId(request.coverItemId());
+        return CollectionResponse.from(repository.save(c));
+    }
+
+    @Transactional
+    public CollectionResponse replace(UUID ownerId, UUID id, CollectionRequest request) {
+        Collection c = findOwned(ownerId, id);
+        c.setName(request.name().trim());
+        c.setDescription(request.description());
+        c.setType(request.type().trim().toUpperCase());
         return CollectionResponse.from(repository.save(c));
     }
 

@@ -5,6 +5,7 @@ import com.collecta.item.dto.ItemRequest;
 import com.collecta.item.dto.ItemResponse;
 import com.collecta.item.dto.ItemUpdateRequest;
 import com.collecta.item.dto.PageResponse;
+import com.collecta.item.dto.CollectionItemCount;
 import com.collecta.item.service.ItemService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -19,8 +20,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PutMapping;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -61,10 +64,33 @@ public class ItemController {
         return service.get(userId(jwt), id);
     }
 
+    @GetMapping("/items/counts")
+    public List<CollectionItemCount> countByCollections(@AuthenticationPrincipal Jwt jwt,
+                                                        @RequestParam List<UUID> collectionIds) {
+        if (collectionIds.size() > 100) {
+            throw new IllegalArgumentException("Au maximum 100 collections peuvent être comptées.");
+        }
+        return service.countByCollections(userId(jwt), collectionIds);
+    }
+
+    @DeleteMapping("/collections/{collectionId}/items")
+    public ResponseEntity<Void> deleteCollectionItems(@AuthenticationPrincipal Jwt jwt,
+                                                      @PathVariable UUID collectionId) {
+        collections.assertOwned(collectionId, jwt.getTokenValue());
+        service.deleteByCollection(userId(jwt), collectionId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PatchMapping("/items/{id}")
     public ItemResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                @Valid @RequestBody ItemUpdateRequest request) {
         return service.update(userId(jwt), id, request);
+    }
+
+    @PutMapping("/items/{id}")
+    public ItemResponse replace(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                @Valid @RequestBody ItemRequest request) {
+        return service.replace(userId(jwt), id, request);
     }
 
     @DeleteMapping("/items/{id}")

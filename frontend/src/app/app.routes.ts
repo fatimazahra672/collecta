@@ -3,6 +3,11 @@ import { AuthGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
+    path: 'shared/:token',
+    loadComponent: () => import('./features/public-collection/public-collection.component')
+      .then(m => m.PublicCollectionComponent)
+  },
+  {
     path: 'login',
     loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent)
   },
@@ -17,7 +22,16 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        loadComponent: () => import('./features/profile/profile/profile.component').then(m => m.ProfileComponent)
+        redirectTo: 'collections',
+        pathMatch: 'full'
+      },
+      {
+        path: 'collections',
+        loadComponent: () => import('./features/collections/collection-list/collection-list.component').then(m => m.CollectionListComponent)
+      },
+      {
+        path: 'collections/:id',
+        loadComponent: () => import('./features/collection-detail/collection-detail.component').then(m => m.CollectionDetailComponent)
       },
       {
         path: 'profile',

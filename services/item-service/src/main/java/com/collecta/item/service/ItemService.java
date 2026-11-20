@@ -5,6 +5,7 @@ import com.collecta.item.dto.ItemResponse;
 import com.collecta.item.dto.ItemUpdateRequest;
 import com.collecta.item.dto.PageResponse;
 import com.collecta.item.dto.PublicItemResponse;
+import com.collecta.item.dto.CollectionItemCount;
 import com.collecta.item.entity.Item;
 import com.collecta.item.exception.NotFoundException;
 import com.collecta.item.repository.ItemRepository;
@@ -14,6 +15,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -69,6 +71,18 @@ public class ItemService {
         return mapper.toResponse(findOwned(ownerId, id));
     }
 
+    @Transactional(readOnly = true)
+    public List<CollectionItemCount> countByCollections(UUID ownerId, List<UUID> collectionIds) {
+        return collectionIds.isEmpty()
+                ? List.of()
+                : items.countByOwnerAndCollectionIds(ownerId, collectionIds);
+    }
+
+    @Transactional
+    public long deleteByCollection(UUID ownerId, UUID collectionId) {
+        return items.deleteByOwnerIdAndCollectionId(ownerId, collectionId);
+    }
+
     @Transactional
     public ItemResponse update(UUID ownerId, UUID id, ItemUpdateRequest r) {
         Item item = findOwned(ownerId, id);
@@ -81,6 +95,21 @@ public class ItemService {
         if (r.notes() != null) item.setNotes(r.notes());
         if (r.metadata() != null) item.setMetadata(mapper.metadataToJson(r.metadata()));
         if (r.tags() != null) item.setTags(tags.resolve(ownerId, r.tags()));
+        return mapper.toResponse(items.save(item));
+    }
+
+    @Transactional
+    public ItemResponse replace(UUID ownerId, UUID id, ItemRequest r) {
+        Item item = findOwned(ownerId, id);
+        item.setTitle(r.title().trim());
+        item.setSubtitle(r.subtitle());
+        item.setCreator(r.creator());
+        item.setCoverMediaId(r.coverMediaId());
+        item.setRating(r.rating());
+        item.setStatus(r.status());
+        item.setNotes(r.notes());
+        item.setMetadata(mapper.metadataToJson(r.metadata()));
+        item.setTags(tags.resolve(ownerId, r.tags()));
         return mapper.toResponse(items.save(item));
     }
 

@@ -4,6 +4,20 @@
   @if (loading) {
     <p class="text-gray-600">Chargement...</p>
   } @else if (profile) {
+    <section class="mb-6 grid gap-4 sm:grid-cols-2" aria-label="Résumé de la bibliothèque">
+      <article class="rounded-2xl bg-indigo-700 p-6 text-white shadow">
+        <p class="text-sm font-semibold text-indigo-100">Collections</p>
+        <p class="mt-2 text-4xl font-black">{{ collectionCount }}</p>
+      </article>
+      <article class="rounded-2xl bg-white p-6 shadow">
+        <p class="text-sm font-semibold text-gray-500">Éléments enregistrés</p>
+        <p class="mt-2 text-4xl font-black text-gray-900">{{ itemCount }}</p>
+      </article>
+    </section>
+    @if (statsErrorMessage) {
+      <p role="status" class="mb-4 text-sm text-amber-700">{{ statsErrorMessage }}</p>
+    }
+
     <div class="bg-white rounded-2xl shadow p-8">
       <!-- Avatar -->
       <div class="flex items-center gap-6 mb-8">
@@ -60,6 +74,29 @@
         <p>Membre depuis le {{ profile.createdAt | date:'dd/MM/yyyy' }}</p>
       </div>
     </div>
+
+    <section class="mt-6 rounded-2xl bg-white p-6 shadow">
+      <div class="mb-4 flex items-center justify-between">
+        <h2 class="text-xl font-bold text-gray-900">Collections récentes</h2>
+        <a routerLink="/collections" class="text-sm font-semibold text-indigo-700 hover:underline">Voir tout</a>
+      </div>
+      @if (collections.length) {
+        <div class="divide-y divide-gray-100">
+          @for (collection of collections; track collection.id) {
+            <a [routerLink]="['/collections', collection.id]"
+              class="flex items-center justify-between gap-4 py-3 hover:text-indigo-700">
+              <span class="min-w-0">
+                <span class="block truncate font-semibold">{{ collection.name }}</span>
+                <span class="text-sm text-gray-500">{{ collection.type }}</span>
+              </span>
+              <span class="text-sm text-gray-400">{{ collection.updatedAt | date:'dd/MM/yyyy' }}</span>
+            </a>
+          }
+        </div>
+      } @else {
+        <p class="text-sm text-gray-500">Vos collections apparaîtront ici.</p>
+      }
+    </section>
   } @else {
     <div class="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg">
       Profil non trouvé. Votre profil sera créé automatiquement après votre première connexion.

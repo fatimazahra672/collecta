@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Recherche d'elements : filtre par tag + recherche full-text (tsvector) + tolerance aux fautes (pg_trgm).
+ * Recherche d'elements : filtre/recherche par tag + recherche full-text (tsvector) + tolerance aux fautes (pg_trgm).
  * Requete SQL native construite dynamiquement ; le tri est limite a une liste blanche (pas d'injection SQL).
  */
 @Repository
@@ -47,6 +47,9 @@ public class ItemSearchRepository {
                     .append(" OR i.title ILIKE :like")
                     .append(" OR similarity(i.title, :q) > ").append(SIMILARITY_THRESHOLD)
                     .append(" OR similarity(COALESCE(i.creator, ''), :q) > ").append(SIMILARITY_THRESHOLD)
+                    .append(" OR EXISTS (SELECT 1 FROM item_tags it JOIN tags t ON t.id = it.tag_id")
+                    .append(" WHERE it.item_id = i.id AND (t.name ILIKE :like OR similarity(t.name, :q) > ")
+                    .append(SIMILARITY_THRESHOLD).append("))")
                     .append(")");
             params.put("q", q.trim());
             params.put("like", "%" + escapeLike(q.trim()) + "%");

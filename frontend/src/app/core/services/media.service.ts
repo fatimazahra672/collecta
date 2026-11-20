@@ -13,6 +13,15 @@ export interface MediaResponse {
   createdAt: string;
 }
 
+export interface PublicMediaResponse {
+  id: string;
+  objectKey: string;
+  contentType: string;
+  size: number;
+  thumbnailSmallUrl: string | null;
+  thumbnailLargeUrl: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -25,5 +34,15 @@ export class MediaService {
     const formData = new FormData();
     formData.append('file', file);
     return this.http.post<MediaResponse>(`${this.API_URL}/upload`, formData);
+  }
+
+  getMediaById(id: string): Observable<MediaResponse> {
+    return this.http.get<MediaResponse>(`${this.API_URL}/${encodeURIComponent(id)}`);
+  }
+
+  getPublicMediaById(id: string): Observable<PublicMediaResponse> {
+    return this.http.get<PublicMediaResponse>(
+      `http://localhost:8085/api/v1/public/media/${encodeURIComponent(id)}`
+    );
   }
 }
