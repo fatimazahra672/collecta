@@ -94,6 +94,18 @@ class CollectionApiTest {
     }
 
     @Test
+    void search_filtersOwnedCollectionsByNameDescriptionAndType() throws Exception {
+        createCollection(aya);
+        mvc.perform(get("/api/v1/collections").with(as(aya)).param("q", "cyberpunk"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].name").value("Livres de SF"));
+        mvc.perform(get("/api/v1/collections").with(as(sara)).param("q", "Livres"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
     void shareThenRevoke_controlsPublicAccess() throws Exception {
         String id = createCollection(aya);
 

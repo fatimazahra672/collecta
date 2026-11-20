@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -35,9 +36,10 @@ public class CollectionController {
 
     @GetMapping
     public PageResponse<CollectionResponse> list(@AuthenticationPrincipal Jwt jwt,
+                                                 @RequestParam(required = false) String q,
                                                  @RequestParam(defaultValue = "0") int page,
                                                  @RequestParam(defaultValue = "20") int size) {
-        return service.list(userId(jwt), page, size);
+        return service.list(userId(jwt), q, page, size);
     }
 
     @PostMapping
@@ -56,6 +58,12 @@ public class CollectionController {
     public CollectionResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
                                      @Valid @RequestBody CollectionUpdateRequest request) {
         return service.update(userId(jwt), id, request);
+    }
+
+    @PutMapping("/{id}")
+    public CollectionResponse replace(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                                      @Valid @RequestBody CollectionRequest request) {
+        return service.replace(userId(jwt), id, request);
     }
 
     @DeleteMapping("/{id}")
