@@ -41,6 +41,18 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  get username() {
+    return this.profileForm.get('username');
+  }
+
+  get email() {
+    return this.profileForm.get('email');
+  }
+
+  get initial(): string {
+    return (this.profile?.username?.charAt(0) || '?').toUpperCase();
+  }
+
   ngOnInit(): void {
     this.loadProfile();
   }
@@ -50,7 +62,7 @@ export class ProfileComponent implements OnInit {
     this.userService.getMyProfile().subscribe({
       next: (profile) => {
         this.profile = profile;
-        this.profileForm.patchValue({
+        this.profileForm.reset({
           username: profile.username,
           email: profile.email
         });
@@ -82,6 +94,7 @@ export class ProfileComponent implements OnInit {
   }
 
   private loadLibrarySummary(): void {
+    this.statsErrorMessage = null;
     this.collectionService.getMyCollections('', 100).subscribe({
       next: (page) => {
         this.collections = page.content.slice(0, 5);
@@ -102,6 +115,15 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  resetForm(): void {
+    if (!this.profile) return;
+    this.profileForm.reset({
+      username: this.profile.username,
+      email: this.profile.email
+    });
+    this.errorMessage = null;
+  }
+
   onSave(): void {
     if (this.profileForm.invalid) {
       this.profileForm.markAllAsTouched();
@@ -115,6 +137,10 @@ export class ProfileComponent implements OnInit {
     this.userService.updateMyProfile(this.profileForm.value).subscribe({
       next: (updated) => {
         this.profile = updated;
+        this.profileForm.reset({
+          username: updated.username,
+          email: updated.email
+        });
         this.saving = false;
         this.successMessage = 'Profil mis à jour avec succès !';
         setTimeout(() => this.successMessage = null, 3000);
@@ -135,6 +161,7 @@ export class ProfileComponent implements OnInit {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
         || file.size === 0 || file.size > 5 * 1024 * 1024) {
       this.errorMessage = 'Choisissez une image JPEG, PNG ou WebP de 5 Mo maximum.';
+      input.value = '';
       return;
     }
 
@@ -150,17 +177,20 @@ export class ProfileComponent implements OnInit {
             this.profile = profile;
             this.loadAvatar(media.id);
             this.uploading = false;
+            input.value = '';
             this.successMessage = 'Avatar mis à jour !';
             setTimeout(() => this.successMessage = null, 3000);
           },
           error: () => {
             this.uploading = false;
+            input.value = '';
             this.errorMessage = 'Erreur lors de la mise à jour du profil.';
           }
         });
       },
       error: () => {
         this.uploading = false;
+        input.value = '';
         this.errorMessage = 'Erreur lors de l\'upload de l\'image.';
       }
     });

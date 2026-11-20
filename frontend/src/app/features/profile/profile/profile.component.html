@@ -1,104 +1,208 @@
-<div class="p-8 max-w-4xl">
-  <h1 class="text-3xl font-bold text-gray-900 mb-8">Mon profil</h1>
+<div class="mx-auto max-w-5xl p-4 sm:p-8">
+  <h1 class="sr-only">Mon profil</h1>
+
+  @if (errorMessage && !profile) {
+    <div role="alert" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {{ errorMessage }}
+    </div>
+  }
 
   @if (loading) {
-    <p class="text-gray-600">Chargement...</p>
-  } @else if (profile) {
-    <section class="mb-6 grid gap-4 sm:grid-cols-2" aria-label="Résumé de la bibliothèque">
-      <article class="rounded-2xl bg-indigo-700 p-6 text-white shadow">
-        <p class="text-sm font-semibold text-indigo-100">Collections</p>
-        <p class="mt-2 text-4xl font-black">{{ collectionCount }}</p>
-      </article>
-      <article class="rounded-2xl bg-white p-6 shadow">
-        <p class="text-sm font-semibold text-gray-500">Éléments enregistrés</p>
-        <p class="mt-2 text-4xl font-black text-gray-900">{{ itemCount }}</p>
-      </article>
-    </section>
-    @if (statsErrorMessage) {
-      <p role="status" class="mb-4 text-sm text-amber-700">{{ statsErrorMessage }}</p>
-    }
-
-    <div class="bg-white rounded-2xl shadow p-8">
-      <!-- Avatar -->
-      <div class="flex items-center gap-6 mb-8">
-        <div class="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center overflow-hidden">
-          @if (avatarUrl) {
-            <img [src]="avatarUrl" alt="Avatar" class="w-full h-full object-cover" />
-          } @else {
-            <span class="text-3xl font-bold text-indigo-600">{{ profile.username.charAt(0).toUpperCase() }}</span>
-          }
-        </div>
-        <div>
-          <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
-            {{ uploading ? 'Upload...' : 'Changer l\'avatar' }}
-            <input type="file" accept="image/*" (change)="onFileSelected($event)" class="hidden" [disabled]="uploading" />
-          </label>
-          <p class="text-xs text-gray-500 mt-2">JPEG, PNG ou WebP — 5 Mo max</p>
+    <!-- Skeleton -->
+    <div class="animate-pulse space-y-6" aria-busy="true" aria-label="Chargement du profil">
+      <div class="overflow-hidden rounded-3xl bg-white shadow">
+        <div class="h-32 bg-gray-200"></div>
+        <div class="px-8 pb-8">
+          <div class="-mt-12 h-24 w-24 rounded-full bg-gray-300 ring-4 ring-white"></div>
+          <div class="mt-4 h-6 w-48 rounded bg-gray-200"></div>
+          <div class="mt-2 h-4 w-64 rounded bg-gray-200"></div>
         </div>
       </div>
-
-      <!-- Formulaire -->
-      <form [formGroup]="profileForm" (ngSubmit)="onSave()" class="space-y-5">
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Nom d'utilisateur</label>
-          <input type="text" formControlName="username"
-            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-          <input type="email" formControlName="email"
-            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
-        </div>
-
-        @if (errorMessage) {
-          <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-            {{ errorMessage }}
-          </div>
-        }
-
-        @if (successMessage) {
-          <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
-            {{ successMessage }}
-          </div>
-        }
-
-        <button type="submit" [disabled]="saving"
-          class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6 py-3 rounded-lg transition disabled:opacity-50">
-          {{ saving ? 'Enregistrement...' : 'Enregistrer' }}
-        </button>
-      </form>
-
-      <!-- Infos -->
-      <div class="mt-8 pt-6 border-t border-gray-200 text-sm text-gray-500">
-        <p>Membre depuis le {{ profile.createdAt | date:'dd/MM/yyyy' }}</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div class="h-28 rounded-2xl bg-gray-200"></div>
+        <div class="h-28 rounded-2xl bg-gray-200"></div>
       </div>
     </div>
+  } @else if (profile) {
 
-    <section class="mt-6 rounded-2xl bg-white p-6 shadow">
-      <div class="mb-4 flex items-center justify-between">
-        <h2 class="text-xl font-bold text-gray-900">Collections récentes</h2>
-        <a routerLink="/collections" class="text-sm font-semibold text-indigo-700 hover:underline">Voir tout</a>
-      </div>
-      @if (collections.length) {
-        <div class="divide-y divide-gray-100">
-          @for (collection of collections; track collection.id) {
-            <a [routerLink]="['/collections', collection.id]"
-              class="flex items-center justify-between gap-4 py-3 hover:text-indigo-700">
-              <span class="min-w-0">
-                <span class="block truncate font-semibold">{{ collection.name }}</span>
-                <span class="text-sm text-gray-500">{{ collection.type }}</span>
-              </span>
-              <span class="text-sm text-gray-400">{{ collection.updatedAt | date:'dd/MM/yyyy' }}</span>
-            </a>
-          }
+    <!-- Header -->
+    <section class="mb-6 overflow-hidden rounded-3xl bg-white shadow">
+      <div class="h-32 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500"></div>
+      <div class="flex flex-col gap-4 px-6 pb-6 sm:flex-row sm:items-end sm:px-8">
+        <div class="group relative -mt-12 h-24 w-24 shrink-0">
+          <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-indigo-100 ring-4 ring-white">
+            @if (avatarUrl) {
+              <img [src]="avatarUrl" alt="Avatar de {{ profile.username }}" class="h-full w-full object-cover" />
+            } @else {
+              <span class="text-4xl font-bold text-indigo-600">{{ initial }}</span>
+            }
+          </div>
+
+          <label for="avatar-input"
+            class="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition focus-within:opacity-100 group-hover:opacity-100"
+            [class.opacity-100]="uploading"
+            [class.pointer-events-none]="uploading">
+            @if (uploading) {
+              <svg class="h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25" />
+                <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+              </svg>
+              <span class="sr-only">Envoi en cours</span>
+            } @else {
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h1.5l1-2h9l1 2H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+              <span class="sr-only">Changer l'avatar</span>
+            }
+            <input id="avatar-input" type="file" accept="image/jpeg,image/png,image/webp"
+              (change)="onFileSelected($event)" class="sr-only" [disabled]="uploading" />
+          </label>
         </div>
-      } @else {
-        <p class="text-sm text-gray-500">Vos collections apparaîtront ici.</p>
-      }
+
+        <div class="min-w-0 flex-1">
+          <h2 class="truncate text-2xl font-bold text-gray-900">{{ profile.username }}</h2>
+          <p class="truncate text-sm text-gray-500">{{ profile.email }}</p>
+        </div>
+
+        <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          Membre depuis le {{ profile.createdAt | date:'dd/MM/yyyy' }}
+        </span>
+      </div>
+      <p class="px-6 pb-4 text-xs text-gray-400 sm:px-8">JPEG, PNG ou WebP, 5 Mo max</p>
     </section>
+
+    <!-- Stats -->
+    <section class="mb-6 grid gap-4 sm:grid-cols-2" aria-label="Résumé de la bibliothèque">
+      <article class="flex items-center gap-4 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-800 p-6 text-white shadow">
+        <div class="rounded-xl bg-white/15 p-3">
+          <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-sm font-medium text-indigo-100">Collections</p>
+          <p class="text-4xl font-black leading-tight">{{ collectionCount }}</p>
+        </div>
+      </article>
+
+      <article class="flex items-center gap-4 rounded-2xl bg-white p-6 shadow">
+        <div class="rounded-xl bg-purple-50 p-3 text-purple-600">
+          <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-sm font-medium text-gray-500">Éléments enregistrés</p>
+          <p class="text-4xl font-black leading-tight text-gray-900">{{ itemCount }}</p>
+        </div>
+      </article>
+    </section>
+
+    @if (statsErrorMessage) {
+      <p role="status" class="mb-6 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-700">{{ statsErrorMessage }}</p>
+    }
+
+    <div class="grid gap-6 lg:grid-cols-5">
+
+      <!-- Form -->
+      <section class="rounded-2xl bg-white p-6 shadow sm:p-8 lg:col-span-3">
+        <h2 class="mb-6 text-lg font-bold text-gray-900">Informations personnelles</h2>
+
+        <form [formGroup]="profileForm" (ngSubmit)="onSave()" class="space-y-5" novalidate>
+          <div>
+            <label for="username" class="mb-1 block text-sm font-medium text-gray-700">Nom d'utilisateur</label>
+            <input id="username" type="text" formControlName="username" autocomplete="username"
+              class="w-full rounded-lg border px-4 py-3 transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+              [class.border-gray-300]="!(username?.invalid && username?.touched)"
+              [class.border-red-400]="username?.invalid && username?.touched" />
+            @if (username?.touched && username?.errors?.['minlength']) {
+              <p class="mt-1 text-xs text-red-600">Minimum 3 caractères.</p>
+            }
+            @if (username?.touched && username?.errors?.['maxlength']) {
+              <p class="mt-1 text-xs text-red-600">Maximum 50 caractères.</p>
+            }
+          </div>
+
+          <div>
+            <label for="email" class="mb-1 block text-sm font-medium text-gray-700">Email</label>
+            <input id="email" type="email" formControlName="email" autocomplete="email"
+              class="w-full rounded-lg border px-4 py-3 transition focus:border-transparent focus:ring-2 focus:ring-indigo-500"
+              [class.border-gray-300]="!(email?.invalid && email?.touched)"
+              [class.border-red-400]="email?.invalid && email?.touched" />
+            @if (email?.touched && email?.errors?.['email']) {
+              <p class="mt-1 text-xs text-red-600">Adresse email invalide.</p>
+            }
+          </div>
+
+          @if (errorMessage) {
+            <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {{ errorMessage }}
+            </div>
+          }
+          @if (successMessage) {
+            <div role="status" class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+              {{ successMessage }}
+            </div>
+          }
+
+          <div class="flex items-center gap-3 pt-2">
+            <button type="submit" [disabled]="saving || profileForm.pristine"
+              class="rounded-lg bg-indigo-600 px-6 py-3 font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+              {{ saving ? 'Enregistrement...' : 'Enregistrer' }}
+            </button>
+            @if (profileForm.dirty && !saving) {
+              <button type="button" (click)="resetForm()"
+                class="rounded-lg px-4 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-100">
+                Annuler
+              </button>
+            }
+          </div>
+        </form>
+      </section>
+
+      <!-- Recent collections -->
+      <section class="rounded-2xl bg-white p-6 shadow lg:col-span-2">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="text-lg font-bold text-gray-900">Collections récentes</h2>
+          <a routerLink="/collections" class="text-sm font-semibold text-indigo-700 hover:underline">Voir tout</a>
+        </div>
+
+        @if (collections.length) {
+          <ul class="space-y-1">
+            @for (collection of collections; track collection.id) {
+              <li>
+                <a [routerLink]="['/collections', collection.id]"
+                  class="flex items-center gap-3 rounded-xl p-2 transition hover:bg-indigo-50">
+                  <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-100 font-bold text-indigo-700">
+                    {{ collection.name.charAt(0).toUpperCase() }}
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate font-semibold text-gray-900">{{ collection.name }}</span>
+                    <span class="block truncate text-xs text-gray-500">
+                      {{ collection.type }} · {{ collection.updatedAt | date:'dd/MM/yyyy' }}
+                    </span>
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="rounded-xl border-2 border-dashed border-gray-200 p-6 text-center">
+            <p class="text-sm text-gray-500">Vos collections apparaîtront ici.</p>
+            <a routerLink="/collections" class="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline">
+              Créer une collection
+            </a>
+          </div>
+        }
+      </section>
+    </div>
+
   } @else {
-    <div class="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded-lg">
+    <div class="rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-yellow-700">
       Profil non trouvé. Votre profil sera créé automatiquement après votre première connexion.
     </div>
   }
