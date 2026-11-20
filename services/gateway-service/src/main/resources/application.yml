@@ -10,7 +10,8 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${JWKS_URI:http://localhost:8080/.well-known/jwks.json}
+          # Utilise le nom du service Docker 'auth-service' par défaut
+          jwk-set-uri: ${JWKS_URI:http://auth-service:8080/.well-known/jwks.json}
 
   # --- TAILLE MAX DES CORPS DE REQUÊTE (WebFlux) ---
   codec:
@@ -18,12 +19,14 @@ spring:
 
   cloud:
     gateway:
+      # --- CONFIGURATION CORS ---
       globalcors:
         add-to-simple-url-handler-mapping: true
         cors-configurations:
           '[/**]':
             allowedOrigins:
               - "http://localhost:4200"
+              - "http://localhost"
             allowedMethods:
               - GET
               - POST
@@ -33,86 +36,87 @@ spring:
               - OPTIONS
             allowedHeaders:
               - "*"
+            allowCredentials: true
+            maxAge: 3600
+
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
-      # --- ROUTES ---
-      # ⚠️ L'ordre est important : les routes spécifiques (JWKS) AVANT les routes génériques
+
+      # --- ROUTES (Pointent vers les noms de services Docker) ---
       routes:
         # 1. JWKS (doit être accessible sans JWT)
         - id: auth-jwks
-          uri: http://localhost:8080
+          uri: ${AUTH_SERVICE_URL:http://auth-service:8080}
           predicates:
             - Path=/.well-known/jwks.json
 
         # 2. Auth (public, sans JWT)
         - id: auth-service
-          uri: http://localhost:8080
+          uri: ${AUTH_SERVICE_URL:http://auth-service:8080}
           predicates:
             - Path=/api/v1/auth/**
 
         # 3. User
         - id: user-service
-          uri: http://localhost:8081
+          uri: ${USER_SERVICE_URL:http://user-service:8081}
           predicates:
             - Path=/api/v1/users/**
 
         # 4. Media
         - id: media-service
-          uri: ${MEDIA_SERVICE_URL:http://localhost:8088}
+          uri: ${MEDIA_SERVICE_URL:http://media-service:8088}
           predicates:
             - Path=/api/v1/media/**
 
         - id: public-media-service
-          uri: ${MEDIA_SERVICE_URL:http://localhost:8088}
+          uri: ${MEDIA_SERVICE_URL:http://media-service:8088}
           predicates:
             - Path=/api/v1/public/media/**
 
+        # 5. Collections (Public & Privé)
         - id: public-collection-items-service
-          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
+          uri: ${ITEM_SERVICE_URL:http://item-service:8083}
           predicates:
             - Path=/api/v1/public/collections/*/items/**
 
         - id: public-collection-service
-          uri: ${COLLECTION_SERVICE_URL:http://localhost:8082}
+          uri: ${COLLECTION_SERVICE_URL:http://collection-service:8082}
           predicates:
             - Path=/api/v1/public/collections/**
 
-        # Item listing is nested under the collection URL.
         - id: collection-items-service
-          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
+          uri: ${ITEM_SERVICE_URL:http://item-service:8083}
           predicates:
             - Path=/api/v1/collections/*/items/**
 
-        - id: item-tags-service
-          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
-          predicates:
-            - Path=/api/v1/tags/**
-
-        # 5. Collection
         - id: collection-service
-          uri: ${COLLECTION_SERVICE_URL:http://localhost:8082}
+          uri: ${COLLECTION_SERVICE_URL:http://collection-service:8082}
           predicates:
             - Path=/api/v1/collections/**
 
-        # 6. Item
+        # 6. Items & Tags
+        - id: item-tags-service
+          uri: ${ITEM_SERVICE_URL:http://item-service:8083}
+          predicates:
+            - Path=/api/v1/tags/**
+
         - id: item-service
-          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
+          uri: ${ITEM_SERVICE_URL:http://item-service:8083}
           predicates:
             - Path=/api/v1/items/**
 
-        # 7. Insights — Stats
+        # 7. Insights (Stats & Imports)
         - id: insights-service
-          uri: http://localhost:8084
+          uri: ${INSIGHTS_SERVICE_URL:http://insights-service:8084}
           predicates:
             - Path=/api/v1/stats/**
 
-        # 8. Insights — Imports
         - id: insights-imports
-          uri: http://localhost:8084
+          uri: ${INSIGHTS_SERVICE_URL:http://insights-service:8084}
           predicates:
             - Path=/api/v1/imports/**
 
-      # --- TIMEOUTS (optionnel mais recommandé) ---
+      # --- TIMEOUTS ---
       httpclient:
         connect-timeout: 5000
         response-timeout: 30s
@@ -129,6 +133,6 @@ management:
 # --- LOGS ---
 logging:
   level:
-    org.springframework.security: INFO          # TRACE trop verbeux
+    org.springframework.security: INFO
     org.springframework.security.oauth2: INFO
     org.springframework.cloud.gateway: INFO

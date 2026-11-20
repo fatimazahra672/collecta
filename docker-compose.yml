@@ -3,13 +3,35 @@ services:
   postgres-auth:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: collecta
-      POSTGRES_PASSWORD: collecta_password
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
       POSTGRES_DB: auth_db
     ports:
       - "5433:5432"
     volumes:
       - pgdata_auth:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d auth_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    profiles: ["dev", "app"]
+
+  postgres-users:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: users_db
+    ports:
+      - "5438:5432"
+    volumes:
+      - pgdata_users:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d users_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     profiles: ["dev", "app"]
 
   postgres-insights:
@@ -75,21 +97,52 @@ services:
       retries: 10
     profiles: ["dev", "app"]
 
-  # --- MICROSERVICES (Personne B) ---
+  # --- MICROSERVICES ---
+  auth-service:
+    build: ./services/auth-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres-auth:5432/auth_db
+      DB_USER: user
+      DB_PASSWORD: password
+      USER_SERVICE_URL: http://user-service:8081
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+    mem_limit: 512m
+    profiles: ["app"]
+
+  user-service:
+    build: ./services/user-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres-users:5432/users_db
+      DB_USER: user
+      DB_PASSWORD: password
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres-users:
+        condition: service_healthy
+    mem_limit: 512m
+    profiles: ["app"]
+
   collection-service:
     build: ./services/collection-service
     environment:
       DB_URL: jdbc:postgresql://postgres-collections:5432/collections_db
       DB_USER: user
       DB_PASSWORD: password
-      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      JWKS_URI: http://auth-service:8080/.well-known/jwks.json
     ports:
       - "8082:8082"
     depends_on:
       postgres-collections:
         condition: service_healthy
+      auth-service:
+        condition: service_started
     mem_limit: 512m
     profiles: ["app"]
 
@@ -99,10 +152,8 @@ services:
       DB_URL: jdbc:postgresql://postgres-items:5432/items_db
       DB_USER: user
       DB_PASSWORD: password
-      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+      JWKS_URI: http://auth-service:8080/.well-known/jwks.json
       COLLECTION_SERVICE_URL: http://collection-service:8082
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "8083:8083"
     depends_on:
@@ -133,19 +184,37 @@ services:
     mem_limit: 512m
     profiles: ["app"]
 
-  # --- VOS MICROSERVICES (Personne C) ---
+  insights-service:
+    build: ./services/insights-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres-insights:5432/insights_db
+      DB_USER: user
+      DB_PASSWORD: password
+      JWKS_URI: http://auth-service:8080/.well-known/jwks.json
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres-insights:
+        condition: service_started
+    mem_limit: 512m
+    profiles: ["app"]
+
   gateway-service:
     build: ./services/gateway-service
     environment:
-      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+      JWKS_URI: http://auth-service:8080/.well-known/jwks.json
+      AUTH_SERVICE_URL: http://auth-service:8080
+      USER_SERVICE_URL: http://user-service:8081
       COLLECTION_SERVICE_URL: http://collection-service:8082
       ITEM_SERVICE_URL: http://item-service:8083
       MEDIA_SERVICE_URL: http://media-service:8088
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "8085:8085"
     depends_on:
+      auth-service:
+        condition: service_started
+      user-service:
+        condition: service_started
       collection-service:
         condition: service_started
       item-service:
@@ -155,21 +224,14 @@ services:
     mem_limit: 512m
     profiles: ["app"]
 
-  insights-service:
-    build: ./services/insights-service
-    environment:
-      DB_URL: jdbc:postgresql://postgres-insights:5432/insights_db
-      DB_USER: user
-      DB_PASSWORD: password
-      JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+  # --- FRONTEND ---
+  frontend:
+    build: ./frontend
     ports:
-      - "8084:8084"
+      - "4200:80"
     depends_on:
-      postgres-insights:
+      gateway-service:
         condition: service_started
-    mem_limit: 512m
     profiles: ["app"]
 
   # --- STOCKAGE ---
@@ -193,7 +255,6 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus:/etc/prometheus   
-
     extra_hosts:
       - "host.docker.internal:host-gateway"
     profiles: ["dev", "monitoring"]
@@ -208,7 +269,6 @@ services:
       - grafana_data:/var/lib/grafana
     profiles: ["dev", "monitoring"]
 
-  # --- LOGS (Loki + Promtail) ---
   loki:
     image: grafana/loki:latest
     ports:
@@ -231,6 +291,7 @@ services:
 
 volumes:
   pgdata_auth:
+  pgdata_users:
   pgdata_insights:
   pgdata_collections:
   pgdata_items:

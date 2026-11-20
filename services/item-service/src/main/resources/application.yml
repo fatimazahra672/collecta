@@ -5,9 +5,9 @@ spring:
   application:
     name: item-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/items_db}
-    username: ${DB_USER:collecta}
-    password: ${DB_PASSWORD:collecta_password}
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/items_db}
+    username: ${DB_USER:user}
+    password: ${DB_PASSWORD:password}
   jpa:
     open-in-view: false
     hibernate:
