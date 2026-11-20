@@ -58,6 +58,23 @@ services:
       retries: 10
     profiles: ["dev", "app"]
 
+  postgres-media:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: media_db
+    ports:
+      - "5437:5432"
+    volumes:
+      - pgdata_media:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d media_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    profiles: ["dev", "app"]
+
   # --- MICROSERVICES (Personne B) ---
   collection-service:
     build: ./services/collection-service
@@ -96,15 +113,45 @@ services:
     mem_limit: 512m
     profiles: ["app"]
 
+  media-service:
+    build: ./services/media-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres-media:5432/media_db
+      DB_USER: user
+      DB_PASSWORD: password
+      MINIO_URL: http://minio:9000
+      MINIO_PUBLIC_URL: http://localhost:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    ports:
+      - "8088:8088"
+    depends_on:
+      postgres-media:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    mem_limit: 512m
+    profiles: ["app"]
+
   # --- VOS MICROSERVICES (Personne C) ---
   gateway-service:
     build: ./services/gateway-service
     environment:
       JWKS_URI: http://host.docker.internal:8080/.well-known/jwks.json
+      COLLECTION_SERVICE_URL: http://collection-service:8082
+      ITEM_SERVICE_URL: http://item-service:8083
+      MEDIA_SERVICE_URL: http://media-service:8088
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
       - "8085:8085"
+    depends_on:
+      collection-service:
+        condition: service_started
+      item-service:
+        condition: service_started
+      media-service:
+        condition: service_started
     mem_limit: 512m
     profiles: ["app"]
 
@@ -187,5 +234,6 @@ volumes:
   pgdata_insights:
   pgdata_collections:
   pgdata_items:
+  pgdata_media:
   minio_data:
   grafana_data:
