@@ -112,6 +112,17 @@ class AuthControllerTest {
         assertEquals(401, response.getStatusCode().value());
     }
 
+    @Test
+    void login_shouldReturn401WhenEmailDoesNotExist() {
+        LoginRequest request = new LoginRequest("unknown@collecta.com", "password123");
+        when(credentialRepository.findByEmail(request.email())).thenReturn(Optional.empty());
+
+        ResponseEntity<AuthResponse> response = authController.login(request);
+
+        assertEquals(401, response.getStatusCode().value());
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+    }
+
     // ---------- REFRESH ----------
 
     @Test
