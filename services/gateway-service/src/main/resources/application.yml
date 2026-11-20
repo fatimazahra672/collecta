@@ -10,7 +10,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: http://localhost:8080/.well-known/jwks.json
+          jwk-set-uri: ${JWKS_URI:http://localhost:8080/.well-known/jwks.json}
 
   # --- TAILLE MAX DES CORPS DE REQUÊTE (WebFlux) ---
   codec:
@@ -22,7 +22,8 @@ spring:
         add-to-simple-url-handler-mapping: true
         cors-configurations:
           '[/**]':
-            allowedOrigins: "http://localhost:4200"
+            allowedOrigins:
+              - "http://localhost:4200"
             allowedMethods:
               - GET
               - POST
@@ -30,7 +31,8 @@ spring:
               - PATCH
               - DELETE
               - OPTIONS
-            allowedHeaders: "*"
+            allowedHeaders:
+              - "*"
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
       # --- ROUTES ---
@@ -56,19 +58,45 @@ spring:
 
         # 4. Media
         - id: media-service
-          uri: http://localhost:8088
+          uri: ${MEDIA_SERVICE_URL:http://localhost:8088}
           predicates:
             - Path=/api/v1/media/**
 
+        - id: public-media-service
+          uri: ${MEDIA_SERVICE_URL:http://localhost:8088}
+          predicates:
+            - Path=/api/v1/public/media/**
+
+        - id: public-collection-items-service
+          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/public/collections/*/items/**
+
+        - id: public-collection-service
+          uri: ${COLLECTION_SERVICE_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/v1/public/collections/**
+
+        # Item listing is nested under the collection URL.
+        - id: collection-items-service
+          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/collections/*/items/**
+
+        - id: item-tags-service
+          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/tags/**
+
         # 5. Collection
         - id: collection-service
-          uri: http://localhost:8086
+          uri: ${COLLECTION_SERVICE_URL:http://localhost:8082}
           predicates:
             - Path=/api/v1/collections/**
 
         # 6. Item
         - id: item-service
-          uri: http://localhost:8087
+          uri: ${ITEM_SERVICE_URL:http://localhost:8083}
           predicates:
             - Path=/api/v1/items/**
 
