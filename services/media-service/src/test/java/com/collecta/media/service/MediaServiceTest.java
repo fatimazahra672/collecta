@@ -19,6 +19,7 @@ import static org.mockito.Mockito.*;
 class MediaServiceTest {
 
     @Mock private MinioClient minioClient;
+    @Mock private MinioClient minioPublicClient;
     @Mock private MediaFileRepository mediaFileRepository;
 
     @InjectMocks

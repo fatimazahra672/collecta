@@ -1,6 +1,7 @@
 package com.collecta.media.config;
 
 import io.minio.MinioClient;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,9 +19,20 @@ public class MinioConfig {
     private String secretKey;
 
     @Bean
+    @Qualifier("minioClient")
     public MinioClient minioClient() {
         return MinioClient.builder()
                 .endpoint(minioUrl)
+                .credentials(accessKey, secretKey)
+                .build();
+    }
+
+    @Bean
+    @Qualifier("minioPublicClient")
+    public MinioClient minioPublicClient(@Value("${minio.public-url:}") String publicMinioUrl) {
+        String endpoint = publicMinioUrl.isBlank() ? minioUrl : publicMinioUrl;
+        return MinioClient.builder()
+                .endpoint(endpoint)
                 .credentials(accessKey, secretKey)
                 .build();
     }

@@ -103,6 +103,7 @@ Toutes les routes sont préfixées par `/api/v1/media`.
 | --- | --- | --- |
 | `POST` | `/api/v1/media/upload` | Upload direct avec génération de vignettes |
 | `POST` | `/api/v1/media/upload-url` | Obtenir une URL présignée pour upload direct |
+| `GET` | `/api/v1/public/media/{id}` | Lire une vignette référencée par un élément partagé |
 | `GET` | `/api/v1/media/{id}` | Récupérer les URLs présignées (original + vignettes) |
 
 ### Exemple : upload d'image
@@ -181,6 +182,7 @@ docker build -t collecta/media-service:local .
 docker run --rm -p 8088:8088 \
   -e DB_URL=jdbc:postgresql://host.docker.internal:5435/media_db \
   -e MINIO_URL=http://host.docker.internal:9000 \
+  -e MINIO_PUBLIC_URL=http://localhost:9000 \
   collecta/media-service:local
 ```
 
