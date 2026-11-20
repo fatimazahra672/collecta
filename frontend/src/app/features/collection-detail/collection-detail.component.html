@@ -1,0 +1,284 @@
+<div class="p-8 max-w-6xl">
+  <!-- Breadcrumb & Header -->
+  <div class="mb-6">
+    <a routerLink="/collections" class="text-sm text-gray-500 hover:text-indigo-600 flex items-center gap-1 mb-4">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+      Retour aux collections
+    </a>
+    <div class="flex justify-between items-center">
+      <div>
+        <h1 class="text-3xl font-bold text-gray-900">{{ collection?.name || 'Détail de la collection' }}</h1>
+        @if (collection?.description) {
+          <p class="mt-1 text-sm text-gray-500">{{ collection?.description }}</p>
+        }
+      </div>
+      <div class="flex gap-3">
+        @if (items.length > 0) {
+          <label class="sr-only" for="collection-cover-item">Choisir une couverture de collection</label>
+          <select id="collection-cover-item" [value]="selectedCoverItemId || ''" (change)="onCoverItemChange($event)"
+            class="max-w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
+            <option value="">Couverture de la collection</option>
+            @for (item of items; track item.id) {
+              <option [value]="item.id">{{ item.title }}</option>
+            }
+          </select>
+          <button type="button" (click)="saveCollectionCover()" [disabled]="!selectedCoverItemId || savingCollectionCover"
+            class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50">
+            {{ savingCollectionCover ? 'Enregistrement…' : 'Définir' }}
+          </button>
+        }
+        <button type="button" (click)="shareCollection()" [disabled]="sharing || revokingShare"
+          class="bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-lg font-semibold hover:bg-gray-50 transition disabled:opacity-50">
+          {{ sharing ? 'Génération...' : 'Partager' }}
+        </button>
+        <button type="button" (click)="openAddDialog()"
+          class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2 rounded-lg font-semibold transition flex items-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          Ajouter
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barre de recherche & filtres -->
+  <div class="flex flex-col md:flex-row gap-4 mb-8">
+    <label class="sr-only" for="collection-item-search">Rechercher un élément</label>
+    <input id="collection-item-search" type="search" [value]="searchQuery"
+      (input)="onSearchChange($event)" placeholder="Rechercher : titre, auteur, tag... (full-text + fuzzy)"
+      class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" />
+    
+    <div class="flex flex-wrap gap-2">
+      <button type="button" (click)="selectTag(null)" [attr.aria-pressed]="selectedTag === null"
+        [ngClass]="selectedTag === null ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+        class="px-4 py-2 rounded-full text-sm font-semibold">Tous</button>
+      @for (tag of availableTags; track tag) {
+        <button type="button" (click)="selectTag(tag)" [attr.aria-pressed]="selectedTag === tag"
+          [ngClass]="selectedTag === tag ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+          class="px-4 py-2 rounded-full text-sm font-semibold">#{{ tag }}</button>
+      }
+    </div>
+  </div>
+
+  <!-- Loading -->
+  @if (loading) {
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      @for (i of [1,2,3,4]; track i) {
+        <div class="h-64 bg-gray-200 rounded-2xl animate-pulse"></div>
+      }
+    </div>
+  }
+
+  <!-- Erreur -->
+  @else if (errorMessage) {
+    <div class="bg-red-50 text-red-700 p-4 rounded-lg">{{ errorMessage }}</div>
+  }
+
+  <!-- État vide -->
+  @else if (items.length === 0) {
+    <div class="text-center py-20 bg-white rounded-2xl border border-gray-200 border-dashed">
+      @if (searchQuery.trim() || selectedTag) {
+        <p class="text-gray-500 text-lg mb-4">Aucun élément ne correspond à ces filtres.</p>
+        <button type="button" (click)="clearFilters()"
+          class="text-indigo-600 font-semibold hover:underline">Effacer les filtres</button>
+      } @else {
+        <p class="text-gray-500 text-lg mb-4">Cette collection est vide pour l'instant.</p>
+        <button type="button" (click)="openAddDialog()"
+          class="text-indigo-600 font-semibold hover:underline">Ajouter mon premier élément</button>
+      }
+    </div>
+  }
+
+  <!-- Grille d'éléments -->
+  @else {
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      @for (item of items; track item.id; let i = $index) {
+        <button type="button" (click)="openItemModal(item.id)"
+           class="block w-full rounded-2xl border border-gray-200 bg-white text-left transition hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 group flex flex-col overflow-hidden">
+          
+          <!-- Couverture -->
+          <div class="h-40 {{ getColor(i) }} relative flex items-center justify-center overflow-hidden">
+            @if (item.coverUrl) {
+              <img [src]="item.coverUrl" [alt]="'Couverture de ' + item.title" class="h-full w-full object-cover" />
+            } @else {
+              <span class="text-white/50 text-4xl font-bold">{{ item.title.charAt(0) }}</span>
+            }
+            <!-- Badge Statut -->
+            <span class="absolute top-2 right-2 px-2 py-1 bg-white/90 text-xs font-bold rounded shadow-sm"
+                  [ngClass]="{
+                    'text-emerald-600': item.status === 'Terminé',
+                    'text-amber-600': item.status === 'Possédé',
+                    'text-indigo-600': item.status === 'Wishlist'
+                  }">
+              {{ item.status }}
+            </span>
+          </div>
+
+          <!-- Infos -->
+          <div class="p-4 flex-1 flex flex-col">
+            <h3 class="text-base font-bold text-gray-900 group-hover:text-indigo-600 transition truncate">{{ item.title }}</h3>
+            @if (item.subtitle) {
+              <p class="text-xs text-gray-500 truncate">{{ item.subtitle }}</p>
+            }
+            <p class="text-sm text-gray-500 truncate mb-2">{{ item.creator }}</p>
+            
+            <!-- Étoiles (Note) -->
+            <div class="flex text-amber-400 text-sm mt-auto">
+              @for (star of [1,2,3,4,5]; track star) {
+                <span>{{ star <= (item.rating ?? 0) ? '★' : '☆' }}</span>
+              }
+            </div>
+          </div>
+        </button>
+      }
+    </div>
+  }
+</div>
+
+@if (addDialogOpen) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="add-item-title"
+      class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-6 flex items-center justify-between">
+        <h2 id="add-item-title" class="text-2xl font-bold text-gray-900">Ajouter un élément</h2>
+        <button type="button" (click)="closeAddDialog()" aria-label="Fermer"
+          class="rounded-lg px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100">×</button>
+      </div>
+
+      <form [formGroup]="itemForm" (ngSubmit)="createItem()" class="space-y-5">
+        <div>
+          <label for="item-title" class="mb-1 block text-sm font-medium text-gray-700">Titre</label>
+          <input id="item-title" type="text" formControlName="title" maxlength="255" autofocus
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+          @if (itemForm.get('title')?.touched && itemForm.get('title')?.invalid) {
+            <p class="mt-1 text-sm text-red-600">Le titre est obligatoire (255 caractères maximum).</p>
+          }
+        </div>
+
+        <div>
+          <label for="item-subtitle" class="mb-1 block text-sm font-medium text-gray-700">Sous-titre</label>
+          <input id="item-subtitle" type="text" formControlName="subtitle" maxlength="255"
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+        </div>
+
+        <div>
+          <label for="item-creator" class="mb-1 block text-sm font-medium text-gray-700">Auteur / créateur</label>
+          <input id="item-creator" type="text" formControlName="creator" maxlength="255"
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+        </div>
+
+        <div>
+          <label for="item-rating" class="mb-1 block text-sm font-medium text-gray-700">Note</label>
+          <select id="item-rating" formControlName="rating"
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+            <option [ngValue]="null">Non noté</option>
+            <option [ngValue]="1">1 / 5</option>
+            <option [ngValue]="2">2 / 5</option>
+            <option [ngValue]="3">3 / 5</option>
+            <option [ngValue]="4">4 / 5</option>
+            <option [ngValue]="5">5 / 5</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="item-tags" class="mb-1 block text-sm font-medium text-gray-700">Tags (séparés par des virgules)</label>
+          <input id="item-tags" type="text" formControlName="tagsText" placeholder="classique, cyberpunk"
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+          <p class="mt-1 text-xs text-gray-500">Les tags saisis seront ajoutés à vos filtres.</p>
+        </div>
+
+        <div>
+          <label for="item-status" class="mb-1 block text-sm font-medium text-gray-700">Statut</label>
+          <input id="item-status" type="text" formControlName="status" maxlength="32"
+            placeholder="À découvrir, en cours, terminé..."
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+        </div>
+
+        <div>
+          <label for="new-item-cover" class="mb-1 block text-sm font-medium text-gray-700">Couverture</label>
+          <input id="new-item-cover" type="file" accept="image/jpeg,image/png,image/webp"
+            (change)="onItemCoverSelected($event)"
+            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+          <p class="mt-1 text-xs text-gray-500">
+            {{ selectedCoverFile?.name || 'JPEG, PNG ou WebP — 5 Mo maximum' }}
+          </p>
+        </div>
+
+        <div>
+          <label for="item-notes" class="mb-1 block text-sm font-medium text-gray-700">Notes personnelles</label>
+          <textarea id="item-notes" formControlName="notes" rows="3" maxlength="10000"
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"></textarea>
+        </div>
+
+        <div>
+          <label for="item-metadata" class="mb-1 block text-sm font-medium text-gray-700">Métadonnées personnalisées (JSON)</label>
+          <textarea id="item-metadata" formControlName="metadataText" rows="4"
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 font-mono text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"></textarea>
+          <p class="mt-1 text-xs text-gray-500">Exemple : &#123;"pages": 320, "éditeur": "Gallimard"&#125;</p>
+        </div>
+
+        @if (addErrorMessage) {
+          <div role="alert" class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+            {{ addErrorMessage }}
+          </div>
+        }
+
+        <div class="flex justify-end gap-3">
+          <button type="button" (click)="closeAddDialog()" [disabled]="creatingItem"
+            class="rounded-lg px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50">
+            Annuler
+          </button>
+          <button type="submit" [disabled]="creatingItem"
+            class="rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+            {{ creatingItem ? 'Ajout...' : 'Ajouter' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (shareDialogOpen) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="share-collection-title"
+      class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-6 flex items-center justify-between">
+        <h2 id="share-collection-title" class="text-2xl font-bold text-gray-900">Partager la collection</h2>
+        <button type="button" (click)="closeShareDialog()" aria-label="Fermer"
+          class="rounded-lg px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100">×</button>
+      </div>
+
+      @if (sharing) {
+        <p class="text-gray-600">Génération du lien de partage...</p>
+      }
+
+      @if (shareUrl) {
+        <p class="mb-3 text-sm text-gray-600">Toute personne disposant de ce lien pourra consulter la collection.</p>
+        <div class="flex gap-2">
+          <input type="text" [value]="shareUrl" readonly aria-label="Lien de partage"
+            class="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm" />
+          <button type="button" (click)="copyShareLink()"
+            class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700">
+            {{ shareCopied ? 'Copié' : 'Copier' }}
+          </button>
+        </div>
+        @if (collection?.isPublic) {
+          <button type="button" (click)="revokeShareLink()" [disabled]="revokingShare"
+            class="mt-4 text-sm font-semibold text-red-700 hover:underline disabled:opacity-50">
+            {{ revokingShare ? 'Désactivation…' : 'Désactiver ce lien' }}
+          </button>
+        }
+      }
+
+      @if (shareErrorMessage) {
+        <div role="alert" class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          {{ shareErrorMessage }}
+        </div>
+      }
+    </section>
+  </div>
+}
+
+@if (selectedItemId) {
+  <app-item-detail [itemId]="selectedItemId" (close)="closeItemModal()"
+    (coverSelected)="setCollectionCover($event)"></app-item-detail>
+}
