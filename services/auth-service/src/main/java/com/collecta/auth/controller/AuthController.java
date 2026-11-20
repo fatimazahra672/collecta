@@ -60,10 +60,8 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        Credential credential = credentialRepository.findByEmail(request.email())
-                .orElseThrow(() -> new RuntimeException("Identifiants invalides"));
-
-        if (!passwordEncoder.matches(request.password(), credential.getPasswordHash())) {
+        Credential credential = credentialRepository.findByEmail(request.email()).orElse(null);
+        if (credential == null || !passwordEncoder.matches(request.password(), credential.getPasswordHash())) {
             return ResponseEntity.status(401).build();
         }
 

@@ -5,9 +5,9 @@ spring:
   application:
     name: collection-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/collections_db}
-    username: ${DB_USER:collecta}
-    password: ${DB_PASSWORD:collecta_password}
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/collections_db}
+    username: ${DB_USER:user}
+    password: ${DB_PASSWORD:password}
   jpa:
     open-in-view: false
     hibernate:
