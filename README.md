@@ -157,10 +157,10 @@ cd services/collection-service
 
 Les JWT sont validés avec le JWKS d'`auth-service` (`JWKS_URI`, par défaut `http://localhost:8080/.well-known/jwks.json`).
 
-Pour construire et lancer les deux services dans Docker :
+Pour démarrer le gateway et ses services dépendants (collections, items, médias, bases de données et MinIO) :
 
 ```bash
-docker compose --profile app up -d --build collection-service item-service
+docker compose --profile app up -d --build gateway-service
 ```
 
 ### Lancer les tests
