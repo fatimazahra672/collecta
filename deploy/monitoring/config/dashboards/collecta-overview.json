@@ -1,0 +1,84 @@
+{
+  "title": "Collecta - Vue globale",
+  "uid": "collecta-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {"from": "now-1h", "to": "now"},
+  "templating": {
+    "list": [
+      {"name": "DS_PROM", "label": "Prometheus", "type": "datasource", "query": "prometheus", "current": {}},
+      {"name": "DS_LOKI", "label": "Loki", "type": "datasource", "query": "loki", "current": {}},
+      {
+        "name": "service", "label": "Service", "type": "query",
+        "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+        "query": {"query": "label_values(up{job!=\"prometheus\"}, job)", "refId": "svc"},
+        "refresh": 2, "multi": true, "includeAll": true,
+        "current": {"text": "All", "value": "$__all"}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "stat", "title": "Services UP",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "targets": [{"refId": "A", "expr": "sum(up{job=~\"$service\"})"}]
+    },
+    {
+      "id": 2, "type": "stat", "title": "Requetes / s",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "sum(rate(http_server_requests_seconds_count{job=~\"$service\"}[1m]))"}]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Erreurs 5xx (%)",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "fieldConfig": {"defaults": {"unit": "percent", "decimals": 2}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "100 * sum(rate(http_server_requests_seconds_count{job=~\"$service\",status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count{job=~\"$service\"}[5m]))"}]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Latence moyenne (ms)",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "fieldConfig": {"defaults": {"unit": "ms", "decimals": 1}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "1000 * sum(rate(http_server_requests_seconds_sum{job=~\"$service\"}[5m])) / sum(rate(http_server_requests_seconds_count{job=~\"$service\"}[5m]))"}]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Requetes / s par service",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{job}}", "expr": "sum by (job) (rate(http_server_requests_seconds_count{job=~\"$service\"}[1m]))"}]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Latence moyenne par service (ms)",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "fieldConfig": {"defaults": {"unit": "ms"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{job}}", "expr": "1000 * sum by (job) (rate(http_server_requests_seconds_sum{job=~\"$service\"}[1m])) / sum by (job) (rate(http_server_requests_seconds_count{job=~\"$service\"}[1m]))"}]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Memoire JVM heap par pod",
+      "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "targets": [{"refId": "A", "legendFormat": "{{pod}}", "expr": "sum by (pod) (jvm_memory_used_bytes{area=\"heap\",job=~\"$service\"})"}]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Redemarrages (changements de process_start_time, 1h)",
+      "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "${DS_PROM}"},
+      "targets": [{"refId": "A", "legendFormat": "{{job}}", "expr": "changes(process_start_time_seconds{job=~\"$service\"}[1h])"}]
+    },
+    {
+      "id": 9, "type": "logs", "title": "Logs (Loki)",
+      "gridPos": {"x": 0, "y": 20, "w": 24, "h": 10},
+      "datasource": {"type": "loki", "uid": "${DS_LOKI}"},
+      "options": {"showTime": true, "wrapLogMessage": true, "sortOrder": "Descending"},
+      "targets": [{"refId": "A", "expr": "{app=~\"$service\"}"}]
+    }
+  ]
+}
