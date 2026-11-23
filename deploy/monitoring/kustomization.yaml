@@ -5,6 +5,15 @@ resources:
   - namespace.yaml
   - rbac.yaml
   - prometheus.yaml
+  - loki.yaml
+  - promtail.yaml
+  - grafana.yaml
 configMapGenerator:
   - name: prometheus-config
     files: [prometheus.yml=config/prometheus.yml, alerts.yml=config/alerts.yml]
+  - name: loki-config
+    files: [loki.yaml=config/loki.yaml]
+  - name: promtail-config
+    files: [promtail.yml=config/promtail.yml]
+  - name: grafana-datasources
+    files: [datasources.yml=config/grafana-datasources.yml]
