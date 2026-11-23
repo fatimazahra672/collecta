@@ -17,3 +17,7 @@ configMapGenerator:
     files: [promtail.yml=config/promtail.yml]
   - name: grafana-datasources
     files: [datasources.yml=config/grafana-datasources.yml]
+  - name: grafana-dashboard-provider
+    files: [provider.yml=config/dashboard-provider.yml]
+  - name: grafana-dashboards
+    files: [collecta-overview.json=config/dashboards/collecta-overview.json]
