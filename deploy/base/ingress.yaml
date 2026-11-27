@@ -1,5 +1,4 @@
-# Temporaire : en attendant le gateway-service (Personne C) sur Kubernetes,
-# on route directement vers mes deux services. Le plus long chemin passe en premier.
+# Point d'entrée : / -> frontend, /api et JWKS -> gateway-service.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -7,28 +6,19 @@ metadata:
   labels:
     app.kubernetes.io/part-of: collecta
   annotations:
-    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 6m
 spec:
   ingressClassName: nginx
   rules:
     - host: collecta.local
       http:
         paths:
-          - path: /api/v1/collections/[^/]+/items
-            pathType: ImplementationSpecific
-            backend: {service: {name: item-service, port: {number: 8083}}}
-          - path: /api/v1/public/collections/[^/]+/items
-            pathType: ImplementationSpecific
-            backend: {service: {name: item-service, port: {number: 8083}}}
-          - path: /api/v1/items
-            pathType: ImplementationSpecific
-            backend: {service: {name: item-service, port: {number: 8083}}}
-          - path: /api/v1/tags
-            pathType: ImplementationSpecific
-            backend: {service: {name: item-service, port: {number: 8083}}}
-          - path: /api/v1/public/collections
-            pathType: ImplementationSpecific
-            backend: {service: {name: collection-service, port: {number: 8082}}}
-          - path: /api/v1/collections
-            pathType: ImplementationSpecific
-            backend: {service: {name: collection-service, port: {number: 8082}}}
+          - path: /api
+            pathType: Prefix
+            backend: {service: {name: gateway-service, port: {number: 8085}}}
+          - path: /.well-known
+            pathType: Prefix
+            backend: {service: {name: gateway-service, port: {number: 8085}}}
+          - path: /
+            pathType: Prefix
+            backend: {service: {name: frontend, port: {number: 80}}}

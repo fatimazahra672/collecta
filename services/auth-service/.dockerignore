@@ -1,3 +1,6 @@
 target/
 .git/
 *.md
+
+src/main/resources/keys/
+**/*.pem

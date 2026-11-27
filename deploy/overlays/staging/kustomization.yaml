@@ -6,16 +6,40 @@ resources:
   - ../../base
 images:
   - name: collecta/collection-service
-    newTag: latest-sha-set-by-ci   # CI: kustomize edit set image collecta/collection-service=...:<commit SHA>
+    newTag: latest-sha-set-by-ci
   - name: collecta/item-service
+    newTag: latest-sha-set-by-ci
+  - name: collecta/auth-service
+    newTag: latest-sha-set-by-ci
+  - name: collecta/user-service
+    newTag: latest-sha-set-by-ci
+  - name: collecta/media-service
+    newTag: latest-sha-set-by-ci
+  - name: collecta/insights-service
+    newTag: latest-sha-set-by-ci
+  - name: collecta/gateway-service
+    newTag: latest-sha-set-by-ci
+  - name: collecta/frontend
     newTag: latest-sha-set-by-ci
 # Secrets de staging (mots de passe d'exemple : à remplacer, ne jamais réutiliser en production)
 secretGenerator:
   - name: postgres-secret
     literals:
       - POSTGRES_PASSWORD=CHANGE_ME_staging-admin
+      - AUTH_DB_PASSWORD=CHANGE_ME_staging-auth
+      - USERS_DB_PASSWORD=CHANGE_ME_staging-users
       - COLLECTIONS_DB_PASSWORD=CHANGE_ME_staging-collections
       - ITEMS_DB_PASSWORD=CHANGE_ME_staging-items
+      - MEDIA_DB_PASSWORD=CHANGE_ME_staging-media
+      - INSIGHTS_DB_PASSWORD=CHANGE_ME_staging-insights
+  - name: auth-service-secret
+    literals:
+      - DB_USER=auth_user
+      - DB_PASSWORD=CHANGE_ME_staging-auth
+  - name: user-service-secret
+    literals:
+      - DB_USER=users_user
+      - DB_PASSWORD=CHANGE_ME_staging-users
   - name: collection-service-secret
     literals:
       - DB_USER=collections_user
@@ -24,3 +48,17 @@ secretGenerator:
     literals:
       - DB_USER=items_user
       - DB_PASSWORD=CHANGE_ME_staging-items
+  - name: media-service-secret
+    literals:
+      - DB_USER=media_user
+      - DB_PASSWORD=CHANGE_ME_staging-media
+      - MINIO_ACCESS_KEY=minio-staging
+      - MINIO_SECRET_KEY=CHANGE_ME_staging-minio
+  - name: insights-service-secret
+    literals:
+      - DB_USER=insights_user
+      - DB_PASSWORD=CHANGE_ME_staging-insights
+  - name: minio-secret
+    literals:
+      - MINIO_ROOT_USER=minio-staging
+      - MINIO_ROOT_PASSWORD=CHANGE_ME_staging-minio
