@@ -136,3 +136,12 @@ logging:
     org.springframework.security: INFO
     org.springframework.security.oauth2: INFO
     org.springframework.cloud.gateway: INFO
+# --- RATE LIMITING (scenario S-3) ---
+collecta:
+  rate-limit:
+    enabled: true
+    capacity: 20
+    window: 10s
+    trust-forwarded-for: false
+    excluded-paths:
+      - /actuator/**
