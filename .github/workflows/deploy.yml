@@ -1,0 +1,145 @@
+name: CD — Déploiement Kubernetes
+
+# Valide les manifests Kustomize, puis déploie la stack complète (8 images taguées avec le SHA du commit)
+# sur un cluster kind éphémère, vérifie qu'elle répond, et teste le retour arrière automatique
+# avec un déploiement volontairement défectueux.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'frontend/**'
+      - 'deploy/**'
+      - '.github/workflows/deploy.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SERVICES: auth-service user-service collection-service item-service media-service insights-service gateway-service frontend
+
+jobs:
+  # ============================================================
+  # JOB 1 : les manifests se construisent et respectent le schéma Kubernetes
+  # ============================================================
+  manifests:
+    name: Valider les manifests (dev + staging)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construire les overlays
+        run: |
+          mkdir -p out
+          for ENV in dev staging; do
+            kubectl kustomize deploy/overlays/$ENV > out/$ENV.yaml
+            echo "$ENV : $(grep -c '^kind:' out/$ENV.yaml) objets"
+          done
+
+      - name: Installer kubeconform
+        run: |
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+            | tar xz -C "$RUNNER_TEMP" kubeconform
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Valider le schéma Kubernetes
+        run: kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.30.0 out/dev.yaml out/staging.yaml
+
+  # ============================================================
+  # JOB 2 : déploiement réel sur kind + test de retour arrière
+  # ============================================================
+  deploy-kind:
+    name: Déployer sur kind (SHA du commit) + test de rollback
+    needs: manifests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construire les 8 images (3 builds en parallèle)
+        shell: bash
+        run: |
+          build() {
+            case "$1" in frontend) ctx=frontend ;; *) ctx=services/$1 ;; esac
+            docker build -q -t "collecta/$1:$TAG" "$ctx" > /dev/null && echo "image construite : $1"
+          }
+          export -f build
+          export TAG
+          printf '%s\n' $SERVICES | xargs -P 3 -I{} bash -c 'build {}'
+
+      - name: Créer le cluster kind
+        uses: helm/kind-action@v1.10.0
+        with:
+          cluster_name: collecta
+
+      - name: Charger les images dans kind
+        run: |
+          for S in $SERVICES; do
+            kind load docker-image "collecta/$S:$TAG" --name collecta
+          done
+
+      - name: Prérequis du déploiement (namespace + clés JWT)
+        run: |
+          kubectl create namespace collecta-dev
+          KEYS=$(mktemp -d)
+          openssl genpkey -algorithm RSA -out "$KEYS/private.pem" -pkeyopt rsa_keygen_bits:2048
+          openssl rsa -pubout -in "$KEYS/private.pem" -out "$KEYS/public.pem"
+          kubectl -n collecta-dev create secret generic auth-keys \
+            --from-file=private.pem="$KEYS/private.pem" --from-file=public.pem="$KEYS/public.pem"
+          rm -rf "$KEYS"
+
+      - name: Déployer la version ${{ github.sha }}
+        run: sh deploy/scripts/deploy.sh dev "$TAG" 420
+
+      - name: Test de fumée (gateway)
+        run: |
+          kubectl -n collecta-dev port-forward svc/gateway-service 8085:8085 > /dev/null &
+          PF=$!
+          sleep 5
+          READY=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8085/actuator/health/readiness)
+          PROTECTED=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8085/api/v1/collections)
+          kill $PF
+          echo "readiness=$READY (attendu 200) ; /api/v1/collections sans jeton=$PROTECTED (attendu 401)"
+          test "$READY" = "200" && test "$PROTECTED" = "401"
+
+      - name: Test de retour arrière (déploiement volontairement défectueux)
+        run: |
+          # Le tag n'existe pas : les nouveaux pods ne peuvent pas démarrer, le script doit échouer et restaurer.
+          if sh deploy/scripts/deploy.sh dev "tag-inexistant" 60; then
+            echo "ERREUR : un déploiement défectueux aurait dû échouer"
+            exit 1
+          fi
+          # Après le retour arrière, chaque service doit de nouveau utiliser l'image du commit.
+          for S in $SERVICES; do
+            IMG=$(kubectl -n collecta-dev get deployment "$S" -o jsonpath='{.spec.template.spec.containers[0].image}')
+            echo "$S -> $IMG"
+            test "$IMG" = "collecta/$S:$TAG"
+          done
+          for S in $SERVICES; do
+            kubectl -n collecta-dev rollout status deployment/"$S" --timeout=120s
+          done
+          echo "Retour arrière vérifié."
+
+      - name: Diagnostic en cas d'échec
+        if: failure()
+        run: |
+          kubectl -n collecta-dev get pods -o wide || true
+          kubectl -n collecta-dev get events --sort-by=.lastTimestamp | tail -40 || true
+          for P in $(kubectl -n collecta-dev get pods -o name); do
+            echo "==== $P ===="
+            kubectl -n collecta-dev logs "$P" --tail=30 --all-containers=true || true
+          done
