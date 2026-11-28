@@ -2,21 +2,62 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - postgres.yaml
+  - minio.yaml
+  - auth-service.yaml
+  - user-service.yaml
   - collection-service.yaml
   - item-service.yaml
+  - media-service.yaml
+  - insights-service.yaml
+  - gateway-service.yaml
+  - frontend.yaml
   - ingress.yaml
 configMapGenerator:
   - name: postgres-init
     files:
       - init-databases.sh
+  - name: auth-service-config
+    literals:
+      - JWT_PRIVATE_KEY_LOCATION=file:/etc/collecta/keys/private.pem
+      - JWT_PUBLIC_KEY_LOCATION=file:/etc/collecta/keys/public.pem
+      - DB_URL=jdbc:postgresql://postgres:5432/auth_db
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
+      - USER_SERVICE_URL=http://user-service:8081
+  - name: user-service-config
+    literals:
+      - DB_URL=jdbc:postgresql://postgres:5432/users_db
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
   - name: collection-service-config
     literals:
       - SERVER_PORT=8082
       - DB_URL=jdbc:postgresql://postgres:5432/collections_db
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
       - JWKS_URI=http://auth-service:8080/.well-known/jwks.json
   - name: item-service-config
     literals:
       - SERVER_PORT=8083
       - DB_URL=jdbc:postgresql://postgres:5432/items_db
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
       - JWKS_URI=http://auth-service:8080/.well-known/jwks.json
       - COLLECTION_SERVICE_URL=http://collection-service:8082
+  - name: media-service-config
+    literals:
+      - DB_URL=jdbc:postgresql://postgres:5432/media_db
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
+      - MINIO_URL=http://minio:9000
+      # Adresse vue par le navigateur : utiliser kubectl port-forward svc/minio 9000:9000
+      - MINIO_PUBLIC_URL=http://localhost:9000
+  - name: insights-service-config
+    literals:
+      - DB_URL=jdbc:postgresql://postgres:5432/insights_db
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=5
+      - JWKS_URI=http://auth-service:8080/.well-known/jwks.json
+  - name: gateway-service-config
+    literals:
+      - JWKS_URI=http://auth-service:8080/.well-known/jwks.json
+      - AUTH_SERVICE_URL=http://auth-service:8080
+      - USER_SERVICE_URL=http://user-service:8081
+      - COLLECTION_SERVICE_URL=http://collection-service:8082
+      - ITEM_SERVICE_URL=http://item-service:8083
+      - MEDIA_SERVICE_URL=http://media-service:8088
+      - INSIGHTS_SERVICE_URL=http://insights-service:8084

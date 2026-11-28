@@ -1,11 +1,5 @@
 package com.collecta.auth.service;
 
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.stereotype.Service;
-
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
@@ -18,6 +12,13 @@ import java.util.Date;
 import java.util.UUID;
 import java.util.function.Function;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.stereotype.Service;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+
 @Service
 public class JwtService {
 
@@ -25,8 +26,8 @@ public class JwtService {
     private final PublicKey publicKey;
     private final long jwtExpiration = 1000 * 60 * 15; // 15 minutes
 
-    public JwtService(@Value("classpath:keys/private.pem") Resource privateKeyResource,
-                      @Value("classpath:keys/public.pem") Resource publicKeyResource) throws Exception {
+    public JwtService(@Value("${jwt.private-key-location:classpath:keys/private.pem}") Resource privateKeyResource,
+                      @Value("${jwt.public-key-location:classpath:keys/public.pem}") Resource publicKeyResource) throws Exception {
         this.privateKey = loadPrivateKey(privateKeyResource);
         this.publicKey = loadPublicKey(publicKeyResource);
     }

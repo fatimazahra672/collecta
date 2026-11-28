@@ -6,16 +6,40 @@ resources:
   - ../../base
 images:
   - name: collecta/collection-service
-    newTag: dev   # CI: kustomize edit set image collecta/collection-service=...:<commit SHA>
+    newTag: dev
   - name: collecta/item-service
+    newTag: dev
+  - name: collecta/auth-service
+    newTag: dev
+  - name: collecta/user-service
+    newTag: dev
+  - name: collecta/media-service
+    newTag: dev
+  - name: collecta/insights-service
+    newTag: dev
+  - name: collecta/gateway-service
+    newTag: dev
+  - name: collecta/frontend
     newTag: dev
 # Secrets de dev (mots de passe d'exemple : à remplacer, ne jamais réutiliser en production)
 secretGenerator:
   - name: postgres-secret
     literals:
       - POSTGRES_PASSWORD=dev-only-password-admin
+      - AUTH_DB_PASSWORD=dev-only-password-auth
+      - USERS_DB_PASSWORD=dev-only-password-users
       - COLLECTIONS_DB_PASSWORD=dev-only-password-collections
       - ITEMS_DB_PASSWORD=dev-only-password-items
+      - MEDIA_DB_PASSWORD=dev-only-password-media
+      - INSIGHTS_DB_PASSWORD=dev-only-password-insights
+  - name: auth-service-secret
+    literals:
+      - DB_USER=auth_user
+      - DB_PASSWORD=dev-only-password-auth
+  - name: user-service-secret
+    literals:
+      - DB_USER=users_user
+      - DB_PASSWORD=dev-only-password-users
   - name: collection-service-secret
     literals:
       - DB_USER=collections_user
@@ -24,3 +48,17 @@ secretGenerator:
     literals:
       - DB_USER=items_user
       - DB_PASSWORD=dev-only-password-items
+  - name: media-service-secret
+    literals:
+      - DB_USER=media_user
+      - DB_PASSWORD=dev-only-password-media
+      - MINIO_ACCESS_KEY=minio-dev
+      - MINIO_SECRET_KEY=dev-only-password-minio
+  - name: insights-service-secret
+    literals:
+      - DB_USER=insights_user
+      - DB_PASSWORD=dev-only-password-insights
+  - name: minio-secret
+    literals:
+      - MINIO_ROOT_USER=minio-dev
+      - MINIO_ROOT_PASSWORD=dev-only-password-minio

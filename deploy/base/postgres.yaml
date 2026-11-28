@@ -19,6 +19,8 @@ spec:
       containers:
         - name: postgres
           image: postgres:16-alpine
+          # 100 connexions par défaut ne suffisent pas : 6 services Spring x pool Hikari, x2 pendant un rolling update, x3 avec le HPA
+          args: ["-c", "max_connections=200"]
           ports:
             - name: pg
               containerPort: 5432
