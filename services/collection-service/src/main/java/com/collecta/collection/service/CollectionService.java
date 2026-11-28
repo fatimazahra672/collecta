@@ -114,4 +114,10 @@ public class CollectionService {
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
+
+    /** Compte le nombre de collections appartenant à un utilisateur (pour les statistiques). */
+    @Transactional(readOnly = true)
+    public long count(UUID ownerId) {
+        return repository.countByOwnerId(ownerId);
+    }
 }

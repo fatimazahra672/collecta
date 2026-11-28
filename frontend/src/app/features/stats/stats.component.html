@@ -1,0 +1,52 @@
+<div class="p-6">
+  <h1 class="text-2xl font-bold mb-6">Statistiques</h1>
+
+  <div *ngIf="loading" class="text-gray-500">Chargement...</div>
+  <div *ngIf="error" class="text-red-500">{{ error }}</div>
+
+  <div *ngIf="stats" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white p-4 rounded-lg shadow border">
+      <p class="text-sm text-gray-500">Éléments</p>
+      <p class="text-3xl font-bold text-indigo-600">{{ stats.totalItems }}</p>
+    </div>
+    <div class="bg-white p-4 rounded-lg shadow border">
+      <p class="text-sm text-gray-500">Collections</p>
+      <p class="text-3xl font-bold text-indigo-600">{{ stats.totalCollections }}</p>
+    </div>
+    <div class="bg-white p-4 rounded-lg shadow border">
+      <p class="text-sm text-gray-500">Note moyenne</p>
+      <p class="text-3xl font-bold text-indigo-600">{{ stats.averageRating | number:'1.1-1' }} ★</p>
+    </div>
+    <div class="bg-white p-4 rounded-lg shadow border">
+      <p class="text-sm text-gray-500">Ajoutés / 30 j</p>
+      <p class="text-3xl font-bold text-indigo-600">+{{ stats.last30DaysAdded }}</p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white p-4 rounded-lg shadow border">
+      <h2 class="text-lg font-semibold mb-2">Répartition par type</h2>
+      <canvas *ngIf="hasTypeData" baseChart [data]="pieChartData" [options]="pieChartOptions" [type]="'doughnut'"></canvas>
+      <p *ngIf="!hasTypeData" class="text-sm text-gray-500">Aucun élément pour l'instant.</p>
+    </div>
+    <div class="bg-white p-4 rounded-lg shadow border">
+      <h2 class="text-lg font-semibold mb-2">Distribution des notes</h2>
+      <canvas baseChart [data]="barChartData" [options]="barChartOptions" [type]="'bar'"></canvas>
+    </div>
+    <div class="bg-white p-4 rounded-lg shadow border">
+      <h2 class="text-lg font-semibold mb-2">Nuage de tags</h2>
+      <div class="flex flex-wrap gap-2">
+        <span class="px-2 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm">classique</span>
+        <span class="px-2 py-1 bg-pink-100 text-pink-700 rounded-full text-sm">culte</span>
+        <span class="px-2 py-1 bg-purple-100 text-purple-700 rounded-full text-sm">cyberpunk</span>
+        <span class="px-2 py-1 bg-green-100 text-green-700 rounded-full text-sm">à relire</span>
+        <span class="px-2 py-1 bg-yellow-100 text-yellow-700 rounded-full text-sm">space-opera</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="bg-white p-4 rounded-lg shadow border">
+    <h2 class="text-lg font-semibold mb-2">Ajouts dans le temps (12 mois)</h2>
+    <canvas baseChart [data]="lineChartData" [options]="lineChartOptions" [type]="'line'"></canvas>
+  </div>
+</div>
