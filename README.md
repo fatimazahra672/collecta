@@ -100,12 +100,11 @@ Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests 
 - [x] CI/CD : `deploy.yml` (validation des manifests, déploiement kind taggé par SHA, smoke tests, rollback automatique)
 - [x] Tests de charge k6 : 468 parcours, 4232 requêtes, 0 erreur, p95 API 94 ms (voir `k6/README.md`)
 - [x] Frontend collections / items : menus statut et type, note par étoiles, éditeur de métadonnées clé/valeur, repli des images
+- [x] Documentation finale (`deploy/README.md`), plan de repli Docker Compose testé et validé, retrait des tâches frontend terminées
 
-### À faire
-- [ ] Avec la Personne C : NetworkPolicy (`deploy/networkpolicies/`) et namespace `monitoring` (`deploy/monitoring/`)
-- [ ] Déploiement sur un vrai cluster de staging
-- [ ] Documentation finale et plan de repli Docker Compose
-
+### À faire (Évolutions futures / Limites)
+- [ ] Avec la Personne C : validation finale des NetworkPolicy (`deploy/networkpolicies/`) et déploiement du namespace `monitoring`.
+- [ ] Déploiement sur un vrai cluster de staging (hors périmètre du rendu académique, la CI tourne sur kind).
 ## Structure du dépôt
 
 ```text
