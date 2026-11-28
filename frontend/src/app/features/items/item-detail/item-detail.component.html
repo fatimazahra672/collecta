@@ -96,9 +96,8 @@
                 class="w-full rounded-lg border border-gray-300 px-3 py-2"></textarea>
             </div>
             <div>
-              <label for="edit-item-metadata" class="mb-1 block text-sm font-medium text-gray-700">Métadonnées personnalisées (JSON)</label>
-              <textarea id="edit-item-metadata" formControlName="metadataText" rows="5"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm"></textarea>
+              <span class="mb-1 block text-sm font-medium text-gray-700">Informations complémentaires</span>
+              <app-metadata-editor formControlName="metadata" />
             </div>
             @if (editErrorMessage) {
               <p role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ editErrorMessage }}</p>

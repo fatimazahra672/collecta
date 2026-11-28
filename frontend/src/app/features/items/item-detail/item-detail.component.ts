@@ -5,12 +5,13 @@ import { Item, ItemService } from '../../../core/services/item.service';
 import { MediaService } from '../../../core/services/media.service';
 import { map, switchMap } from 'rxjs';
 import { StarRatingComponent } from '../../../shared/components/star-rating/star-rating.component';
+import { MetadataEditorComponent } from '../../../shared/components/metadata-editor/metadata-editor.component';
 import { statusOptionsFor, statusPillClass } from '../../../shared/item-options';
 
 @Component({
   selector: 'app-item-detail',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, StarRatingComponent],
+  imports: [CommonModule, ReactiveFormsModule, StarRatingComponent, MetadataEditorComponent],
   templateUrl: './item-detail.component.html'
 })
 export class ItemDetailComponent implements OnInit {
@@ -44,7 +45,7 @@ export class ItemDetailComponent implements OnInit {
       status: ['', Validators.maxLength(32)],
       notes: ['', Validators.maxLength(10000)],
       tagsText: [''],
-      metadataText: ['{}']
+      metadata: [{}]
     });
   }
 
@@ -142,7 +143,7 @@ export class ItemDetailComponent implements OnInit {
       status: this.item.status ?? '',
       notes: this.item.notes ?? '',
       tagsText: this.item.tags.join(', '),
-      metadataText: JSON.stringify(this.item.metadata ?? {}, null, 2)
+      metadata: this.item.metadata ?? {}
     });
     this.editing = true;
   }
@@ -154,17 +155,7 @@ export class ItemDetailComponent implements OnInit {
     }
 
     const form = this.editForm.getRawValue();
-    let metadata: Record<string, unknown>;
-    try {
-      metadata = JSON.parse(form.metadataText || '{}') as Record<string, unknown>;
-      if (!metadata || Array.isArray(metadata) || typeof metadata !== 'object') {
-        throw new Error('Metadata must be a JSON object');
-      }
-    } catch (error) {
-      this.editErrorMessage = 'Les métadonnées doivent être un objet JSON valide.';
-      console.error(error);
-      return;
-    }
+    const metadata = (form.metadata ?? {}) as Record<string, unknown>;
 
     const tags = [...new Set(String(form.tagsText ?? '')
       .split(',')

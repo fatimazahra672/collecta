@@ -10,12 +10,13 @@ import { MediaService } from '../../core/services/media.service';
 import { TagService } from '../../core/services/tag.service';
 import { ItemDetailComponent } from '../items/item-detail/item-detail.component';
 import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
+import { MetadataEditorComponent } from '../../shared/components/metadata-editor/metadata-editor.component';
 import { DEFAULT_ITEM_STATUS, ITEM_STATUSES, placeholderColor, statusTextClass } from '../../shared/item-options';
 
 @Component({
   selector: 'app-collection-detail',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, ItemDetailComponent, StarRatingComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, ItemDetailComponent, StarRatingComponent, MetadataEditorComponent],
   templateUrl: './collection-detail.component.html'
 })
 export class CollectionDetailComponent implements OnInit {
@@ -65,7 +66,7 @@ export class CollectionDetailComponent implements OnInit {
       status: [DEFAULT_ITEM_STATUS, Validators.maxLength(32)],
       notes: ['', Validators.maxLength(10000)],
       tagsText: [''],
-      metadataText: ['{}']
+      metadata: [{}]
     });
   }
 
@@ -229,7 +230,7 @@ export class CollectionDetailComponent implements OnInit {
     this.selectedCoverFile = null;
     this.itemForm.reset({
       title: '', subtitle: '', creator: '', rating: null, status: DEFAULT_ITEM_STATUS,
-      notes: '', tagsText: '', metadataText: '{}'
+      notes: '', tagsText: '', metadata: {}
     });
     this.addDialogOpen = true;
   }
@@ -273,17 +274,7 @@ export class CollectionDetailComponent implements OnInit {
     }
 
     const formValue = this.itemForm.getRawValue();
-    let metadata: Record<string, unknown>;
-    try {
-      metadata = JSON.parse(formValue.metadataText || '{}') as Record<string, unknown>;
-      if (!metadata || Array.isArray(metadata) || typeof metadata !== 'object') {
-        throw new Error('Metadata must be a JSON object');
-      }
-    } catch (error) {
-      this.addErrorMessage = 'Les métadonnées doivent être un objet JSON valide (ex. {"pages": 320}).';
-      console.error(error);
-      return;
-    }
+    const metadata = (formValue.metadata ?? {}) as Record<string, unknown>;
     const request = this.toItemRequest(formValue, metadata, null);
 
     this.creatingItem = true;
@@ -323,7 +314,7 @@ export class CollectionDetailComponent implements OnInit {
     this.selectedCoverFile = null;
     this.itemForm.reset({
       title: '', subtitle: '', creator: '', rating: null, status: DEFAULT_ITEM_STATUS,
-      notes: '', tagsText: '', metadataText: '{}'
+      notes: '', tagsText: '', metadata: {}
     });
     this.loadTags();
     this.loadItems();
