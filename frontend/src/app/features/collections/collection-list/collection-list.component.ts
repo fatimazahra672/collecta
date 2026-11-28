@@ -7,6 +7,7 @@ import { Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, map,
 import { CollectionService, Collection, CreateCollectionRequest } from '../../../core/services/collection.service';
 import { ItemService } from '../../../core/services/item.service';
 import { MediaService } from '../../../core/services/media.service';
+import { COLLECTION_TYPES, collectionTypeLabel, placeholderColor, typeOptionsFor } from '../../../shared/item-options';
 
 @Component({
   selector: 'app-collection-list',
@@ -31,11 +32,9 @@ export class CollectionListComponent implements OnInit {
   createForm: FormGroup;
   private readonly searchChanges$ = new Subject<string>();
 
-  // Couleurs pastel pour les cartes (comme sur la maquette)
-  placeholderColors = [
-    'bg-indigo-400', 'bg-pink-400', 'bg-emerald-400', 
-    'bg-amber-400', 'bg-sky-400', 'bg-purple-400'
-  ];
+  typeOptions = COLLECTION_TYPES;
+  readonly typeLabel = collectionTypeLabel;
+  readonly placeholderColor = placeholderColor;
 
   constructor(
     private fb: FormBuilder,
@@ -135,6 +134,7 @@ export class CollectionListComponent implements OnInit {
 
   openCreateDialog(): void {
     this.editingCollectionId = null;
+    this.typeOptions = typeOptionsFor(null);
     this.createForm.reset({ name: '', description: '', type: 'book' });
     this.createErrorMessage = null;
     this.createDialogOpen = true;
@@ -151,6 +151,7 @@ export class CollectionListComponent implements OnInit {
     event.preventDefault();
     event.stopPropagation();
     this.editingCollectionId = collection.id;
+    this.typeOptions = typeOptionsFor(collection.type);
     this.createDialogOpen = true;
     this.editDialogOpen = true;
     this.createErrorMessage = null;
@@ -220,9 +221,5 @@ export class CollectionListComponent implements OnInit {
         console.error(error);
       }
     });
-  }
-
-  getColor(index: number): string {
-    return this.placeholderColors[index % this.placeholderColors.length];
   }
 }

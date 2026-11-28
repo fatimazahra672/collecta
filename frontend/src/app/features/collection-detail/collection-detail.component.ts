@@ -9,11 +9,13 @@ import { CreateItemRequest, Item, ItemService } from '../../core/services/item.s
 import { MediaService } from '../../core/services/media.service';
 import { TagService } from '../../core/services/tag.service';
 import { ItemDetailComponent } from '../items/item-detail/item-detail.component';
+import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
+import { DEFAULT_ITEM_STATUS, ITEM_STATUSES, placeholderColor, statusTextClass } from '../../shared/item-options';
 
 @Component({
   selector: 'app-collection-detail',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, ItemDetailComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, ItemDetailComponent, StarRatingComponent],
   templateUrl: './collection-detail.component.html'
 })
 export class CollectionDetailComponent implements OnInit {
@@ -42,11 +44,9 @@ export class CollectionDetailComponent implements OnInit {
   private readonly reloadItems$ = new Subject<void>();
   private readonly searchChanges$ = new Subject<string>();
 
-  // Couleurs pastel pour les couvertures (si pas d'image)
-  placeholderColors = [
-    'bg-indigo-400', 'bg-pink-400', 'bg-emerald-400', 
-    'bg-amber-400', 'bg-sky-400', 'bg-purple-400'
-  ];
+  readonly statusOptions = ITEM_STATUSES;
+  readonly statusTextClass = statusTextClass;
+  readonly placeholderColor = placeholderColor;
 
   constructor(
     private route: ActivatedRoute,
@@ -62,7 +62,7 @@ export class CollectionDetailComponent implements OnInit {
       subtitle: ['', Validators.maxLength(255)],
       creator: ['', Validators.maxLength(255)],
       rating: [null, [Validators.min(0), Validators.max(5)]],
-      status: ['Wishlist', Validators.maxLength(32)],
+      status: [DEFAULT_ITEM_STATUS, Validators.maxLength(32)],
       notes: ['', Validators.maxLength(10000)],
       tagsText: [''],
       metadataText: ['{}']
@@ -228,7 +228,7 @@ export class CollectionDetailComponent implements OnInit {
     this.addErrorMessage = null;
     this.selectedCoverFile = null;
     this.itemForm.reset({
-      title: '', subtitle: '', creator: '', rating: null, status: 'Wishlist',
+      title: '', subtitle: '', creator: '', rating: null, status: DEFAULT_ITEM_STATUS,
       notes: '', tagsText: '', metadataText: '{}'
     });
     this.addDialogOpen = true;
@@ -322,7 +322,7 @@ export class CollectionDetailComponent implements OnInit {
     this.addDialogOpen = false;
     this.selectedCoverFile = null;
     this.itemForm.reset({
-      title: '', subtitle: '', creator: '', rating: null, status: 'Wishlist',
+      title: '', subtitle: '', creator: '', rating: null, status: DEFAULT_ITEM_STATUS,
       notes: '', tagsText: '', metadataText: '{}'
     });
     this.loadTags();
@@ -445,9 +445,5 @@ export class CollectionDetailComponent implements OnInit {
       this.shareErrorMessage = 'Copie impossible. Sélectionnez et copiez le lien manuellement.';
       console.error(error);
     }
-  }
-
-  getColor(index: number): string {
-    return this.placeholderColors[index % this.placeholderColors.length];
   }
 }

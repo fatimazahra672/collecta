@@ -91,26 +91,25 @@
   <!-- Grille d'éléments -->
   @else {
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-      @for (item of items; track item.id; let i = $index) {
+      @for (item of items; track item.id) {
         <button type="button" (click)="openItemModal(item.id)"
            class="block w-full rounded-2xl border border-gray-200 bg-white text-left transition hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 group flex flex-col overflow-hidden">
           
           <!-- Couverture -->
-          <div class="h-40 {{ getColor(i) }} relative flex items-center justify-center overflow-hidden">
+          <div class="h-40 {{ placeholderColor(item.id) }} relative flex items-center justify-center overflow-hidden">
             @if (item.coverUrl) {
-              <img [src]="item.coverUrl" [alt]="'Couverture de ' + item.title" class="h-full w-full object-cover" />
+              <img [src]="item.coverUrl" [alt]="'Couverture de ' + item.title" class="h-full w-full object-cover"
+                (error)="item.coverUrl = null" />
             } @else {
               <span class="text-white/50 text-4xl font-bold">{{ item.title.charAt(0) }}</span>
             }
             <!-- Badge Statut -->
-            <span class="absolute top-2 right-2 px-2 py-1 bg-white/90 text-xs font-bold rounded shadow-sm"
-                  [ngClass]="{
-                    'text-emerald-600': item.status === 'Terminé',
-                    'text-amber-600': item.status === 'Possédé',
-                    'text-indigo-600': item.status === 'Wishlist'
-                  }">
-              {{ item.status }}
-            </span>
+            @if (item.status) {
+              <span class="absolute top-2 right-2 px-2 py-1 bg-white/90 text-xs font-bold rounded shadow-sm"
+                    [ngClass]="statusTextClass(item.status)">
+                {{ item.status }}
+              </span>
+            }
           </div>
 
           <!-- Infos -->
@@ -167,16 +166,8 @@
         </div>
 
         <div>
-          <label for="item-rating" class="mb-1 block text-sm font-medium text-gray-700">Note</label>
-          <select id="item-rating" formControlName="rating"
-            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200">
-            <option [ngValue]="null">Non noté</option>
-            <option [ngValue]="1">1 / 5</option>
-            <option [ngValue]="2">2 / 5</option>
-            <option [ngValue]="3">3 / 5</option>
-            <option [ngValue]="4">4 / 5</option>
-            <option [ngValue]="5">5 / 5</option>
-          </select>
+          <span class="mb-1 block text-sm font-medium text-gray-700">Note</span>
+          <app-star-rating formControlName="rating" label="Note de l'élément" />
         </div>
 
         <div>
@@ -188,9 +179,12 @@
 
         <div>
           <label for="item-status" class="mb-1 block text-sm font-medium text-gray-700">Statut</label>
-          <input id="item-status" type="text" formControlName="status" maxlength="32"
-            placeholder="À découvrir, en cours, terminé..."
-            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+          <select id="item-status" formControlName="status"
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+            @for (status of statusOptions; track status) {
+              <option [value]="status">{{ status }}</option>
+            }
+          </select>
         </div>
 
         <div>

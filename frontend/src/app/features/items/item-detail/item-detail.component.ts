@@ -4,11 +4,13 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { Item, ItemService } from '../../../core/services/item.service';
 import { MediaService } from '../../../core/services/media.service';
 import { map, switchMap } from 'rxjs';
+import { StarRatingComponent } from '../../../shared/components/star-rating/star-rating.component';
+import { statusOptionsFor, statusPillClass } from '../../../shared/item-options';
 
 @Component({
   selector: 'app-item-detail',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, StarRatingComponent],
   templateUrl: './item-detail.component.html'
 })
 export class ItemDetailComponent implements OnInit {
@@ -26,6 +28,8 @@ export class ItemDetailComponent implements OnInit {
   deleting = false;
   coverUploading = false;
   coverErrorMessage: string | null = null;
+  statusOptions: string[] = statusOptionsFor(null);
+  readonly statusPillClass = statusPillClass;
 
   constructor(
     private itemService: ItemService,
@@ -129,6 +133,7 @@ export class ItemDetailComponent implements OnInit {
       return;
     }
     this.editErrorMessage = null;
+    this.statusOptions = statusOptionsFor(this.item.status);
     this.editForm.reset({
       title: this.item.title,
       subtitle: this.item.subtitle ?? '',
