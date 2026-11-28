@@ -1,0 +1,259 @@
+name: Security — DevSecOps
+
+# Chaine DevSecOps de Collecta :
+#   1. gitleaks               -> secrets commites dans l'historique Git
+#   2. Trivy (fs)             -> CVE des dependances, secrets, mauvaises configs (Dockerfile, manifests K8s)
+#   3. Trivy (images)         -> CVE des images Docker des 8 composants
+#   4. OWASP Dependency-Check -> CVE des dependances Maven (rapport HTML par service)
+#   5. SonarCloud             -> qualite du code + couverture JaCoCo (si le secret SONAR_TOKEN existe)
+# Le scan dynamique OWASP ZAP se lance sur l'application deployee (voir docs/reports).
+#
+# Les scans sont en mode "rapport" : ils ne bloquent pas la PR sauf gitleaks
+# (un secret commite doit toujours bloquer). Les resultats Trivy apparaissent dans
+# l'onglet Security > Code scanning, les rapports HTML dans les artefacts du run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 3 * * 1'   # chaque lundi a 3h : detecte les nouvelles CVE
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write   # publication des resultats SARIF dans l'onglet Security
+  pull-requests: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ============================================================
+  # 1. gitleaks : aucun secret dans le depot (bloquant)
+  # ============================================================
+  gitleaks:
+    name: Secrets — gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # tout l'historique, pas seulement le dernier commit
+
+      - name: Scan gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ============================================================
+  # 2. Trivy fs : dependances, secrets et configurations du depot
+  # ============================================================
+  trivy-fs:
+    name: Trivy — depot (deps, secrets, configs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan Trivy (SARIF)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          skip-dirs: frontend/node_modules
+          format: sarif
+          output: trivy-fs.sarif
+          exit-code: '0'
+
+      - name: Publier dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+      - name: Rapport lisible (table)
+        if: always()
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          skip-dirs: frontend/node_modules
+          format: table
+          output: trivy-fs.txt
+          exit-code: '0'
+
+      - name: Publier le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-fs-report
+          path: trivy-fs.txt
+          retention-days: 30
+
+  # ============================================================
+  # 3. Trivy images : CVE des images Docker
+  # ============================================================
+  trivy-images:
+    name: Trivy — image ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: auth-service,       context: services/auth-service }
+          - { service: user-service,       context: services/user-service }
+          - { service: media-service,      context: services/media-service }
+          - { service: collection-service, context: services/collection-service }
+          - { service: item-service,       context: services/item-service }
+          - { service: insights-service,   context: services/insights-service }
+          - { service: gateway-service,    context: services/gateway-service }
+          - { service: frontend,           context: frontend }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build de l'image
+        run: docker build -t collecta/${{ matrix.service }}:${{ github.sha }} ${{ matrix.context }}
+
+      - name: Scan Trivy (SARIF)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: collecta/${{ matrix.service }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-${{ matrix.service }}.sarif
+          exit-code: '0'
+
+      - name: Publier dans l'onglet Security
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-${{ matrix.service }}.sarif
+          category: trivy-image-${{ matrix.service }}
+
+      - name: Rapport lisible (table)
+        if: always()
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: collecta/${{ matrix.service }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          output: trivy-${{ matrix.service }}.txt
+          exit-code: '0'
+
+      - name: Publier le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-${{ matrix.service }}
+          path: trivy-${{ matrix.service }}.txt
+          retention-days: 30
+
+  # ============================================================
+  # 4. OWASP Dependency-Check : CVE des dependances Maven
+  #    Lent (telechargement de la base NVD) : uniquement sur main,
+  #    chaque lundi ou a la demande. Un secret NVD_API_KEY accelere beaucoup.
+  # ============================================================
+  dependency-check:
+    name: OWASP Dependency-Check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Cache de la base NVD
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+
+      - name: Analyse des 7 services
+        run: |
+          KEY_ARG=""
+          if [ -n "$NVD_API_KEY" ]; then KEY_ARG="-DnvdApiKey=$NVD_API_KEY"; fi
+          mkdir -p dependency-check-reports
+          for svc in auth-service user-service media-service collection-service item-service insights-service gateway-service; do
+            echo "::group::$svc"
+            (cd services/$svc && chmod +x mvnw && ./mvnw -B -q org.owasp:dependency-check-maven:12.1.0:check \
+                -Dformat=HTML -DfailBuildOnCVSS=11 -DossindexAnalyzerEnabled=false $KEY_ARG) || echo "::warning::$svc : analyse en echec"
+            cp services/$svc/target/dependency-check-report.html dependency-check-reports/$svc.html 2>/dev/null || true
+            echo "::endgroup::"
+          done
+
+      - name: Publier les rapports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-check-reports
+          path: dependency-check-reports/
+          retention-days: 30
+
+  # ============================================================
+  # 5. SonarCloud : qualite du code + couverture JaCoCo
+  #    Saute proprement tant que le secret SONAR_TOKEN n'est pas configure.
+  # ============================================================
+  sonarcloud:
+    name: SonarCloud — qualite du code
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: SONAR_TOKEN absent
+        if: env.SONAR_TOKEN == ''
+        run: echo "::notice::Secret SONAR_TOKEN non configure, analyse SonarCloud ignoree."
+
+      - uses: actions/checkout@v4
+        if: env.SONAR_TOKEN != ''
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java 21
+        if: env.SONAR_TOKEN != ''
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Cles RSA de test (auth-service)
+        if: env.SONAR_TOKEN != ''
+        working-directory: services/auth-service
+        run: |
+          mkdir -p src/test/resources/keys
+          openssl genpkey -algorithm RSA -out src/test/resources/keys/private.pem -pkeyopt rsa_keygen_bits:2048
+          openssl rsa -pubout -in src/test/resources/keys/private.pem -out src/test/resources/keys/public.pem
+
+      - name: Build + tests + JaCoCo des 7 services
+        if: env.SONAR_TOKEN != ''
+        run: |
+          for svc in auth-service user-service media-service collection-service item-service insights-service gateway-service; do
+            echo "::group::$svc"
+            (cd services/$svc && chmod +x mvnw && ./mvnw -B verify -Dmaven.test.failure.ignore=true) || echo "::warning::$svc : build en echec"
+            echo "::endgroup::"
+          done
+
+      - name: Analyse SonarCloud
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v4
+        env:
+          SONAR_HOST_URL: https://sonarcloud.io
