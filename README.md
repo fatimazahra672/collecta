@@ -102,10 +102,6 @@ Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests 
 - [x] Frontend collections / items : menus statut et type, note par étoiles, éditeur de métadonnées clé/valeur, repli des images
 
 ### À faire
-
-- [ ] Frontend : formulaire d'item partagé, suggestions de tags, pagination et filtres
-- [ ] Frontend : URLs d'API relatives (`/api`) au lieu de `http://localhost:8085`, pour supprimer les port-forwards
-- [ ] Vérifier le partage public d'une collection sur Kubernetes
 - [ ] Avec la Personne C : NetworkPolicy (`deploy/networkpolicies/`) et namespace `monitoring` (`deploy/monitoring/`)
 - [ ] Déploiement sur un vrai cluster de staging
 - [ ] Documentation finale et plan de repli Docker Compose

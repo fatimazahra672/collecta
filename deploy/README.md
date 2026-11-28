@@ -137,3 +137,13 @@ docker run --rm -e BASE_URL=http://host.docker.internal:8085 grafana/k6 run - < 
 ```
 
 Sous charge, `gateway-service`, `collection-service` et `item-service` passent de 1 à 2 pods puis redescendent à 1 après environ 5 minutes.
+
+## Plan de repli Docker Compose
+
+Si Minikube ou Kubernetes n'est pas disponible (par exemple sur une machine sans Docker Desktop, ou en cas de problème d'infrastructure), l'application peut être lancée entièrement via Docker Compose. C'est le "plan B" prévu dans le cahier des charges.
+
+**Prérequis** : les clés JWT doivent être générées dans un dossier local (`.jwt-keys/`), ignoré par Git.
+
+**Démarrage complet de la stack :**
+```bash
+docker compose --profile app up -d --build
