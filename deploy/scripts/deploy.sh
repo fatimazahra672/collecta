@@ -3,24 +3,25 @@
 # si l'un d'eux échoue, revient automatiquement à la version précédente.
 #
 # Usage (depuis la racine du dépôt) :
-#   sh deploy/scripts/deploy.sh <dev|staging> <tag-image> [timeout-par-rollout-en-secondes]
+#   sh deploy/scripts/deploy.sh <dev|staging|ci> <tag-image> [timeout-par-rollout-en-secondes]
+# Le namespace est collecta-<overlay> ; NAMESPACE=... le remplace (l'overlay ci déploie dans collecta-dev).
 # Exemple en CI : sh deploy/scripts/deploy.sh dev "$GITHUB_SHA" 420
 #
 # Prérequis : kubectl pointe sur le bon cluster, le Secret auth-keys existe dans le namespace.
 # Code de sortie : 0 = déployé ; 1 = échec (retour arrière tenté) ; 2 = mauvais arguments.
 set -u
 
-ENV=${1:?usage: deploy.sh <dev|staging> <tag-image> [timeout]}
-TAG=${2:?usage: deploy.sh <dev|staging> <tag-image> [timeout]}
+ENV=${1:?usage: deploy.sh <dev|staging|ci> <tag-image> [timeout]}
+TAG=${2:?usage: deploy.sh <dev|staging|ci> <tag-image> [timeout]}
 TIMEOUT=${3:-420}
 ROLLBACK_TIMEOUT=${ROLLBACK_TIMEOUT:-180}
-NS="collecta-$ENV"
+NS="${NAMESPACE:-collecta-$ENV}"
 DEPLOY_DIR=$(cd "$(dirname "$0")/.." && pwd)
 SERVICES="auth-service user-service collection-service item-service media-service insights-service gateway-service frontend"
 STATEFULSETS="postgres minio"
 
 if [ ! -d "$DEPLOY_DIR/overlays/$ENV" ]; then
-  echo "ERREUR : overlay inconnu '$ENV' (attendu : dev ou staging)" >&2
+  echo "ERREUR : overlay inconnu '$ENV' (attendu : dev, staging ou ci)" >&2
   exit 2
 fi
 
