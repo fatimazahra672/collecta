@@ -26,7 +26,7 @@ Le dépôt contient aujourd’hui un socle de microservices Java Spring Boot, le
 | CI/CD | GitHub Actions |
 | Supervision | Prometheus, Grafana, Loki |
 | Tests | JUnit 5, Mockito, Maven |
-| Déploiement | Kubernetes (Minikube, kind en CI), Kustomize (base + overlays dev/staging/ci), Ingress NGINX, HPA |
+| Déploiement | Kubernetes (Minikube / kind), Kustomize (base + overlays dev/staging/ci), Ingress NGINX, HPA |
 | Tests de charge | k6 |
 
 ## Architecture actuelle
@@ -42,10 +42,10 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - `services/insights-service/` : statistiques et analyses
 - `frontend/` : application cliente
 - `monitoring/` : configuration Prometheus, Grafana, Loki
-- `deploy/` : manifests Kubernetes (Kustomize : `base/`, `overlays/dev`, `overlays/staging`, `overlays/ci`, `scripts/`)
-- `k6/` : tests de charge (smoke, load, hpa, stress) et résultats
+- `deploy/` : manifests Kubernetes (Kustomize : `base/`, `overlays/dev|staging|ci`, `scripts/`)
 - `security/` : éléments de sécurité / scans
-- `tests/` : tests de charge, intégration et résilience
+- `k6/` : tests de charge (voir `k6/README.md`)
+- `tests/` : tests d'intégration et de résilience
 
 ## État du projet
 
@@ -62,11 +62,11 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - [x] Service `item-service` : CRUD, JSONB, tags, recherche, résilience (timeout / retry / circuit breaker), tests, Dockerfile et contrat OpenAPI
 - [ ] Service `insights-service` finalisé
 - [ ] Frontend intégré dans l'architecture globale
-- [x] Base Kubernetes (Kustomize) pour tous les services, PostgreSQL, MinIO et frontend, validée sur Minikube (sondes, HPA, PDB, rolling update, Ingress)
-- [x] Déploiement et rollback automatisés en CI (kind, `deploy.yml`)
-- [x] Tests de charge k6 et autoscaling HPA vérifié
-- [ ] NetworkPolicy et namespace `monitoring` sur Kubernetes (Personne C, à étendre à tous les services)
-- [ ] Déploiement Kubernetes complet et validé
+- [x] Kubernetes (Kustomize) : PostgreSQL, MinIO, les 7 services et le frontend, validé sur Minikube (10 pods prêts, sondes, HPA, PDB, rolling update, rollback, Ingress)
+- [x] Déploiement CI sur kind avec rollback automatique (`deploy.yml`)
+- [x] Tests de charge k6 et autoscaling HPA validés
+- [ ] NetworkPolicy et namespace `monitoring` sur Kubernetes
+- [ ] Déploiement Kubernetes complet et validé sur un vrai cluster de staging
 - [ ] Surveillance et alerting complets
 
 ### Vérification CI/CD
@@ -82,9 +82,11 @@ Elle suit le principe suivant :
 - publication des rapports ;
 - build de l'image Docker associée.
 
+Le déploiement est géré par `.github/workflows/deploy.yml` : validation des manifests (`kubeconform`), puis, sur `main`, déploiement sur un cluster kind avec images taguées par SHA, smoke tests et test de rollback.
+
 ## Avancement de la Personne B (Rachida Amourak)
 
-Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests Kubernetes (Kustomize, Ingress, HPA, sondes, volumes), déploiement CI/CD, tests de charge, interface des collections et items.
+Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests Kubernetes (Kustomize, Ingress, HPA, sondes, volumes).
 
 ### Fait
 
@@ -92,21 +94,21 @@ Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests 
 - [x] `item-service` : CRUD des items, métadonnées JSONB, tags, recherche full-text + trigram, résilience vers `collection-service` (timeouts, retry, circuit breaker, 503), tests, OpenAPI, README
 - [x] Jobs CI `collection-service` et `item-service` dans `.github/workflows/ci.yml`
 - [x] Dockerfiles multi-stage (runtime jlink, utilisateur non-root, HEALTHCHECK), images ≈ 143 Mo (< 250 Mo), `.dockerignore` (aucun secret local dans l'image)
-- [x] Services et bases ajoutés au Docker Compose (profil `app`), limites mémoire et CPU (512 Mo / 0,5 CPU par service Java, 128 Mo / 0,25 CPU pour le frontend, 0,5 CPU par base et MinIO)
-- [x] Kubernetes : `deploy/base` + overlays `dev` / `staging` (namespaces `collecta-dev` / `collecta-staging`), PostgreSQL StatefulSet avec PVC, Deployments avec sondes startup / readiness / liveness, HPA (CPU 70 %, 1 à 3 pods), PDB, RollingUpdate (`maxUnavailable: 0`, `maxSurge: 1`), initContainer d'attente de PostgreSQL, Ingress `collecta.local`, `make k8s-up`
-- [x] Kubernetes : tous les services (auth, user, collection, item, media, insights, gateway, frontend) et MinIO ; clés JWT fournies par le Secret `auth-keys` (hors image)
-- [x] Script `deploy/scripts/deploy.sh` + workflow `deploy.yml` : validation kubeconform, déploiement sur cluster kind, smoke test, rollback automatique testé avec un tag inexistant (overlay `ci`)
-- [x] Tests Kubernetes validés : rolling update sans coupure, rollback (`rollout undo`), HPA sous charge
-- [x] Tests de charge k6 (profils smoke / load / hpa / stress, seuils) : résultats et montée en charge du HPA 1 → 2 → 1 documentés dans `k6/README.md`
-- [x] Frontend Angular : pages collections et items (liste, détail, création / modification / suppression, notation par étoiles, éditeur de métadonnées)
+- [x] Docker Compose : services et bases (profil `app`), limites CPU et mémoire sur tous les services applicatifs, bases et MinIO
+- [x] Kubernetes : `deploy/base` + overlays `dev` / `staging` / `ci`, PostgreSQL et MinIO en StatefulSet, les 7 services et le frontend, sondes, RollingUpdate, HPA (collection, item, gateway), PDB, Ingress `collecta.local`, clés JWT via Secret `auth-keys`, `make k8s-up`
+- [x] Tests Kubernetes : rolling update sans coupure, image cassée puis `rollout undo`, HPA sous charge (1 → 2 pods puis retour à 1)
+- [x] CI/CD : `deploy.yml` (validation des manifests, déploiement kind taggé par SHA, smoke tests, rollback automatique)
+- [x] Tests de charge k6 : 468 parcours, 4232 requêtes, 0 erreur, p95 API 94 ms (voir `k6/README.md`)
+- [x] Frontend collections / items : menus statut et type, note par étoiles, éditeur de métadonnées clé/valeur, repli des images
 
 ### À faire
 
-- [ ] Déploiement vers un vrai cluster de staging (kubeconfig en secret GitHub) et secrets de staging via la pipeline
-- [ ] Frontend : pagination et filtres avancés, vue publique polie
-- [ ] Figer le tag de l'image MinIO (aujourd'hui `latest`) et passer le frontend en URL relative `/api/v1` (avec la Personne A)
-- [ ] ADR sur le runtime jlink, documentation finale et plan de repli Docker Compose
-- [ ] Avec la Personne C : étendre les NetworkPolicy (`deploy/networkpolicies/`) à tous les services et créer le namespace `monitoring` (`deploy/monitoring/`)
+- [ ] Frontend : formulaire d'item partagé, suggestions de tags, pagination et filtres
+- [ ] Frontend : URLs d'API relatives (`/api`) au lieu de `http://localhost:8085`, pour supprimer les port-forwards
+- [ ] Vérifier le partage public d'une collection sur Kubernetes
+- [ ] Avec la Personne C : NetworkPolicy (`deploy/networkpolicies/`) et namespace `monitoring` (`deploy/monitoring/`)
+- [ ] Déploiement sur un vrai cluster de staging
+- [ ] Documentation finale et plan de repli Docker Compose
 
 ## Structure du dépôt
 
@@ -114,7 +116,8 @@ Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests 
 collecta/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml
+│       ├── ci.yml
+│       └── deploy.yml
 ├── deploy/
 │   ├── base/
 │   ├── overlays/
@@ -123,8 +126,8 @@ collecta/
 │   │   └── ci/
 │   └── scripts/
 ├── docs/
-├── frontend/
 ├── k6/
+├── frontend/
 ├── monitoring/
 ├── security/
 ├── services/
@@ -156,9 +159,14 @@ collecta/
 
 ### Lancer l'infrastructure locale
 
+Tous les services ont un profil : `docker compose up -d` seul ne démarre rien.
+
 ```bash
-docker compose up -d
+docker compose --profile dev up -d      # bases PostgreSQL + MinIO + monitoring
+docker compose --profile app up -d --build   # application complète
 ```
+
+`auth-service` lit ses clés JWT depuis un dossier hors dépôt (`JWT_KEYS_DIR`, par défaut `./.jwt-keys`, ignoré par Git) contenant `private.pem` et `public.pem` lisibles (chmod 644). Ne jamais les commiter.
 
 ### Lancer un service
 
@@ -196,19 +204,6 @@ cd services/collection-service
 
 Les JWT sont validés avec le JWKS d'`auth-service` (`JWKS_URI`, par défaut `http://localhost:8080/.well-known/jwks.json`).
 
-#### Clés JWT en local (Docker Compose)
-
-`auth-service` ne contient plus de clés dans son image : Compose monte le dossier `./.keys` (ignoré par Git) dans le conteneur.
-
-```bash
-mkdir -p .keys
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .keys/private.pem
-openssl pkey -in .keys/private.pem -pubout -out .keys/public.pem
-chmod 644 .keys/*.pem      # Linux / macOS : lisibles par l'utilisateur non-root du conteneur
-```
-
-Un autre dossier peut être utilisé avec `JWT_KEYS_DIR=/chemin/vers/cles`.
-
 Pour démarrer le gateway et ses services dépendants (collections, items, médias, bases de données et MinIO) :
 
 ```bash
@@ -220,6 +215,7 @@ docker compose --profile app up -d --build gateway-service
 Prérequis : Docker Desktop, `minikube`, `kubectl`.
 
 ```bash
+# 1) créer le namespace et le Secret des clés JWT (voir deploy/README.md)
 make k8s-up                     # ou : sh deploy/scripts/k8s-up.sh dev
 kubectl -n collecta-dev get pods
 ```
@@ -231,6 +227,8 @@ kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80
 curl -i -H "Host: collecta.local" http://localhost:8080/api/v1/collections   # 401 sans token
 ```
 
+Le frontend appelle `http://localhost:8085/api/v1` : ouvrir aussi des port-forwards vers `gateway-service` (8085), `frontend` (4200) et `minio` (9000).
+
 Mise à jour et retour arrière :
 
 ```bash
@@ -238,9 +236,7 @@ kubectl -n collecta-dev rollout restart deployment/item-service
 kubectl -n collecta-dev rollout undo deployment/item-service
 ```
 
-Prérequis : le Secret `auth-keys` (clés JWT) doit exister dans le namespace. Déploiement d'un tag et rollback automatique : `sh deploy/scripts/deploy.sh dev <tag>`. Tests de charge : voir `k6/README.md`.
-
-Voir `deploy/README.md` pour la structure, le Secret `auth-keys`, la CI/CD et l'ajout d'un service. Les mots de passe des overlays sont des exemples de développement.
+Le déploiement continu (kind, images taguées SHA, rollback automatique) est décrit dans `deploy/README.md`. Tests de charge : `k6/README.md`. Voir `deploy/README.md` pour la structure et l'ajout d'un service. Les mots de passe des overlays sont des exemples de développement.
 
 ### Lancer les tests
 
@@ -266,7 +262,7 @@ Les services contiennent généralement leur propre README et leur contrat OpenA
 - [ ] compléter les services backend restants
 - [ ] intégrer la gateway avec les services
 - [ ] finaliser le frontend
-- [ ] étendre les NetworkPolicy et déployer sur un vrai cluster de staging
+- [ ] NetworkPolicies et namespace `monitoring` sur Kubernetes (avec la Personne C)
 - [ ] sécuriser et automatiser la chaîne de production
 - [ ] enrichir la supervision avec alertes et dashboards
 
