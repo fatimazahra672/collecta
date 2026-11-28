@@ -42,7 +42,7 @@ jobs:
       - name: Construire les overlays
         run: |
           mkdir -p out
-          for ENV in dev staging; do
+          for ENV in dev staging ci; do
             kubectl kustomize deploy/overlays/$ENV > out/$ENV.yaml
             echo "$ENV : $(grep -c '^kind:' out/$ENV.yaml) objets"
           done
@@ -54,7 +54,7 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
       - name: Valider le schéma Kubernetes
-        run: kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.30.0 out/dev.yaml out/staging.yaml
+        run: kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.30.0 out/dev.yaml out/staging.yaml out/ci.yaml
 
   # ============================================================
   # JOB 2 : déploiement réel sur kind + test de retour arrière
@@ -103,7 +103,9 @@ jobs:
           rm -rf "$KEYS"
 
       - name: Déployer la version ${{ github.sha }}
-        run: sh deploy/scripts/deploy.sh dev "$TAG" 420
+        env:
+          NAMESPACE: collecta-dev
+        run: sh deploy/scripts/deploy.sh ci "$TAG" 420
 
       - name: Test de fumée (gateway)
         run: |
@@ -119,7 +121,7 @@ jobs:
       - name: Test de retour arrière (déploiement volontairement défectueux)
         run: |
           # Le tag n'existe pas : les nouveaux pods ne peuvent pas démarrer, le script doit échouer et restaurer.
-          if sh deploy/scripts/deploy.sh dev "tag-inexistant" 60; then
+          if NAMESPACE=collecta-dev sh deploy/scripts/deploy.sh ci "tag-inexistant" 60; then
             echo "ERREUR : un déploiement défectueux aurait dû échouer"
             exit 1
           fi
