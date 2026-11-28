@@ -1,7 +1,3 @@
-# Profils : dev (bases + MinIO + monitoring), app (stack complète), monitoring (Prometheus, Grafana, Loki).
-# Limites de ressources : 512 Mo + 0,5 CPU par service Java, 128 Mo + 0,25 CPU pour le frontend,
-# 0,5 CPU par base PostgreSQL et pour MinIO (mêmes valeurs que les limites Kubernetes de deploy/base).
-# Clés JWT : auth-service les lit dans ./.keys (voir README, section « Clés JWT en local »).
 services:
   # --- BASES DE DONNÉES ---
   postgres-auth:
@@ -20,6 +16,7 @@ services:
       timeout: 3s
       retries: 10
     cpus: 0.5
+    mem_limit: 256m
     profiles: ["dev", "app"]
 
   postgres-users:
@@ -38,6 +35,7 @@ services:
       timeout: 3s
       retries: 10
     cpus: 0.5
+    mem_limit: 256m
     profiles: ["dev", "app"]
 
   postgres-insights:
@@ -51,6 +49,7 @@ services:
     volumes:
       - pgdata_insights:/var/lib/postgresql/data
     cpus: 0.5
+    mem_limit: 256m
     profiles: ["dev", "app"]
 
   postgres-collections:
@@ -69,6 +68,7 @@ services:
       timeout: 3s
       retries: 10
     cpus: 0.5
+    mem_limit: 256m
     profiles: ["dev", "app"]
 
   postgres-items:
@@ -87,6 +87,7 @@ services:
       timeout: 3s
       retries: 10
     cpus: 0.5
+    mem_limit: 256m
     profiles: ["dev", "app"]
 
   postgres-media:
@@ -105,6 +106,7 @@ services:
       timeout: 3s
       retries: 10
     cpus: 0.5
+    mem_limit: 256m
     profiles: ["dev", "app"]
 
   # --- MICROSERVICES ---
@@ -118,7 +120,8 @@ services:
       JWT_PRIVATE_KEY_LOCATION: file:/etc/collecta/keys/private.pem
       JWT_PUBLIC_KEY_LOCATION: file:/etc/collecta/keys/public.pem
     volumes:
-      - ${JWT_KEYS_DIR:-./.keys}:/etc/collecta/keys:ro
+      # clés JWT générées hors dépôt (voir README) ; jamais commitées
+      - ${JWT_KEYS_DIR:-./.jwt-keys}:/etc/collecta/keys:ro
     ports:
       - "8080:8080"
     depends_on:
@@ -126,8 +129,8 @@ services:
         condition: service_healthy
       user-service:
         condition: service_started
-    mem_limit: 512m
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["app"]
 
   user-service:
@@ -141,8 +144,8 @@ services:
     depends_on:
       postgres-users:
         condition: service_healthy
-    mem_limit: 512m
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["app"]
 
   collection-service:
@@ -159,8 +162,8 @@ services:
         condition: service_healthy
       auth-service:
         condition: service_started
-    mem_limit: 512m
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["app"]
 
   item-service:
@@ -178,8 +181,8 @@ services:
         condition: service_healthy
       collection-service:
         condition: service_started
-    mem_limit: 512m
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["app"]
 
   media-service:
@@ -199,8 +202,8 @@ services:
         condition: service_healthy
       minio:
         condition: service_started
-    mem_limit: 512m
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["app"]
 
   insights-service:
@@ -215,8 +218,8 @@ services:
     depends_on:
       postgres-insights:
         condition: service_started
-    mem_limit: 512m
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["app"]
 
   gateway-service:
@@ -241,8 +244,8 @@ services:
         condition: service_started
       media-service:
         condition: service_started
-    mem_limit: 512m
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["app"]
 
   # --- FRONTEND ---
@@ -253,8 +256,8 @@ services:
     depends_on:
       gateway-service:
         condition: service_started
+    cpus: 0.2
     mem_limit: 128m
-    cpus: 0.25
     profiles: ["app"]
 
   # --- STOCKAGE ---
@@ -270,6 +273,7 @@ services:
     volumes:
       - minio_data:/data
     cpus: 0.5
+    mem_limit: 512m
     profiles: ["dev", "app"]
 
   # --- MONITORING ---
@@ -278,7 +282,7 @@ services:
     ports:
       - "9090:9090"
     volumes:
-      - ./monitoring/prometheus:/etc/prometheus   
+      - ./monitoring/prometheus:/etc/prometheus
     extra_hosts:
       - "host.docker.internal:host-gateway"
     profiles: ["dev", "monitoring"]
