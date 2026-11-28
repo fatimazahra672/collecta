@@ -29,4 +29,7 @@ public interface CollectionRepository extends JpaRepository<Collection, UUID> {
     Optional<Collection> findByIdAndOwnerId(UUID id, UUID ownerId);
 
     Optional<Collection> findByShareTokenAndPublicAccessTrue(String shareToken);
+
+    /** Compte le nombre de collections appartenant à un utilisateur (pour les statistiques). */
+    long countByOwnerId(UUID ownerId);
 }

@@ -15,14 +15,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
-/**
- * Logique metier des elements. La verification "la collection appartient-elle a l'utilisateur ?" (appel REST
- * vers collection-service) est faite par le controleur AVANT d'entrer ici, pour ne pas garder une
- * transaction base de donnees ouverte pendant un appel reseau.
- */
 @Service
 public class ItemService {
 
@@ -55,7 +54,6 @@ public class ItemService {
         return mapper.toResponse(items.save(item));
     }
 
-    /** Filtre uniquement sur owner_id (colonne dupliquee) : aucun appel inter-service pour lire. */
     @Transactional(readOnly = true)
     public PageResponse<ItemResponse> list(UUID ownerId, UUID collectionId, String tag, String q, String sort,
                                            int page, int size) {
@@ -126,5 +124,43 @@ public class ItemService {
 
     private Item findOwned(UUID ownerId, UUID id) {
         return items.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> new NotFoundException("Element introuvable"));
+    }
+
+    // --- MÉTHODES POUR LES STATISTIQUES ---
+
+    @Transactional(readOnly = true)
+    public long count(UUID ownerId) {
+        return items.countByOwnerId(ownerId);
+    }
+
+    @Transactional(readOnly = true)
+    public double averageRating(UUID ownerId) {
+        return items.averageRatingByOwnerId(ownerId);
+    }
+
+    @Transactional(readOnly = true)
+    public long last30DaysCount(UUID ownerId) {
+        // createdAt est un Instant dans l'entité Item : on compare avec un Instant
+        return items.countByOwnerIdAndCreatedAtAfter(ownerId, Instant.now().minus(30, ChronoUnit.DAYS));
+    }
+
+    // --- SUPPRIMÉ : countByType (le champ 'type' n'existe pas dans Item) ---
+
+    @Transactional(readOnly = true)
+    public Map<Integer, Long> countByRating(UUID ownerId) {
+        Map<Integer, Long> result = new HashMap<>();
+        for (Object[] row : items.countByRating(ownerId)) {
+            result.put((Integer) row[0], (Long) row[1]);
+        }
+        return result;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> countByMonth(UUID ownerId) {
+        Map<String, Long> result = new HashMap<>();
+        for (Object[] row : items.countByMonth(ownerId)) {
+            result.put(row[0].toString(), (Long) row[1]);
+        }
+        return result;
     }
 }

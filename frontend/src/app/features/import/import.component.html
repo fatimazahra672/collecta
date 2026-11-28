@@ -1,0 +1,92 @@
+<div class="mx-auto max-w-3xl p-6">
+  <h1 class="mb-2 text-2xl font-bold">Importer des données</h1>
+  <p class="mb-6 text-gray-600">
+    Importez un export CSV Goodreads (livres) ou Letterboxd (films) dans une de vos collections.
+  </p>
+
+  <div class="rounded-lg border bg-white p-6 shadow">
+    <!-- Choix de la collection -->
+    <label for="import-collection" class="mb-2 block font-medium">Collection de destination</label>
+    <select
+      id="import-collection"
+      class="block w-full rounded border p-2"
+      [(ngModel)]="selectedCollectionId"
+      [disabled]="collectionsLoading || isRunning"
+    >
+      <option [ngValue]="null" disabled>
+        {{ collectionsLoading ? 'Chargement des collections…' : 'Choisissez une collection' }}
+      </option>
+      <option *ngFor="let c of collections" [ngValue]="c.id">
+        {{ c.name }}<ng-container *ngIf="c.type"> ({{ c.type }})</ng-container>
+      </option>
+    </select>
+    <p *ngIf="!collectionsLoading && collections.length === 0" class="mt-2 text-sm text-gray-600">
+      Vous n'avez encore aucune collection : créez-en une avant d'importer.
+    </p>
+
+    <!-- Choix du fichier -->
+    <label for="import-file" class="mb-2 mt-5 block font-medium">Fichier CSV</label>
+    <input
+      id="import-file"
+      type="file"
+      accept=".csv,text/csv"
+      class="block w-full rounded border p-2"
+      [disabled]="isRunning"
+      (change)="onFileSelected($event)"
+    />
+    <p *ngIf="selectedFile" class="mt-2 text-sm text-gray-600">
+      Fichier sélectionné : {{ selectedFile.name }}
+    </p>
+
+    <button
+      type="button"
+      class="mt-5 rounded bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+      [disabled]="!canUpload"
+      (click)="upload()"
+    >
+      {{ uploading ? 'Envoi en cours…' : 'Lancer l’import' }}
+    </button>
+  </div>
+
+  <div *ngIf="error" class="mt-4 rounded border border-red-200 bg-red-50 p-4 text-red-700" role="alert">
+    {{ error }}
+  </div>
+
+  <div *ngIf="jobId" class="mt-4 rounded-lg border bg-white p-6 shadow" aria-live="polite">
+    <h2 class="font-semibold">État de l’import</h2>
+    <p
+      class="mt-2 font-medium"
+      [class.text-green-700]="status === 'COMPLETED'"
+      [class.text-red-700]="status === 'FAILED'"
+    >
+      {{ statusLabel }}
+    </p>
+    <p class="mt-1 text-sm text-gray-600">Identifiant : {{ jobId }}</p>
+
+    <div class="mt-4">
+      <div class="mb-1 flex justify-between text-sm text-gray-600">
+        <span>{{ processedRows }} / {{ totalRows }} lignes traitées</span>
+        <span>{{ progress }}%</span>
+      </div>
+      <div
+        class="h-3 overflow-hidden rounded-full bg-gray-200"
+        role="progressbar"
+        [attr.aria-valuenow]="progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-label]="'Progression de l’import : ' + progress + '%'"
+      >
+        <div
+          class="h-full transition-all"
+          [class.bg-indigo-600]="status !== 'FAILED'"
+          [class.bg-red-600]="status === 'FAILED'"
+          [style.width.%]="progress"
+        ></div>
+      </div>
+    </div>
+
+    <p *ngIf="summary" class="mt-4 rounded bg-gray-50 p-3 text-sm text-gray-700">
+      {{ summary }}
+    </p>
+  </div>
+</div>

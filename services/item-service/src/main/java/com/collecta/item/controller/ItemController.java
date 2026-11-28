@@ -11,19 +11,11 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -53,7 +45,6 @@ public class ItemController {
     public ResponseEntity<ItemResponse> create(@AuthenticationPrincipal Jwt jwt,
                                                @PathVariable UUID collectionId,
                                                @Valid @RequestBody ItemRequest request) {
-        // Appel REST vers collection-service (timeout + retry + circuit breaker) : 404 si pas a lui, 503 si en panne
         collections.assertOwned(collectionId, jwt.getTokenValue());
         ItemResponse created = service.create(userId(jwt), collectionId, request);
         return ResponseEntity.created(URI.create("/api/v1/items/" + created.id())).body(created);
@@ -97,6 +88,35 @@ public class ItemController {
     public ResponseEntity<Void> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
         service.delete(userId(jwt), id);
         return ResponseEntity.noContent().build();
+    }
+
+    // --- ENDPOINTS POUR LES STATISTIQUES ---
+
+    @GetMapping("/items/count")
+    public long countItems(@AuthenticationPrincipal Jwt jwt) {
+        return service.count(userId(jwt));
+    }
+
+    @GetMapping("/items/stats/average-rating")
+    public double getAverageRating(@AuthenticationPrincipal Jwt jwt) {
+        return service.averageRating(userId(jwt));
+    }
+
+    @GetMapping("/items/stats/last-30-days")
+    public long getLast30DaysCount(@AuthenticationPrincipal Jwt jwt) {
+        return service.last30DaysCount(userId(jwt));
+    }
+
+    // --- SUPPRIMÉ : /items/stats/by-type (le champ 'type' n'existe pas dans Item) ---
+
+    @GetMapping("/items/stats/by-rating")
+    public Map<Integer, Long> countByRating(@AuthenticationPrincipal Jwt jwt) {
+        return service.countByRating(userId(jwt));
+    }
+
+    @GetMapping("/items/stats/by-month")
+    public Map<String, Long> countByMonth(@AuthenticationPrincipal Jwt jwt) {
+        return service.countByMonth(userId(jwt));
     }
 
     static UUID userId(Jwt jwt) {
