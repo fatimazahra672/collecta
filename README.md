@@ -65,8 +65,7 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - [x] Kubernetes (Kustomize) : PostgreSQL, MinIO, les 7 services et le frontend, validé sur Minikube (10 pods prêts, sondes, HPA, PDB, rolling update, rollback, Ingress)
 - [x] Déploiement CI sur kind avec rollback automatique (`deploy.yml`)
 - [x] Tests de charge k6 et autoscaling HPA validés
-- [ ] NetworkPolicy et namespace `monitoring` sur Kubernetes
-- [ ] Déploiement Kubernetes complet et validé sur un vrai cluster de staging
+- [ ] NetworkPolicy et namespace `monitoring` sur Kubernetes (Personne C)
 - [ ] Surveillance et alerting complets
 
 ### Vérification CI/CD
@@ -86,7 +85,7 @@ Le déploiement est géré par `.github/workflows/deploy.yml` : validation des m
 
 ## Avancement de la Personne B (Rachida Amourak)
 
-Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests Kubernetes (Kustomize, Ingress, HPA, sondes, volumes).
+Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests Kubernetes (Kustomize, Ingress, HPA, sondes, volumes), CI/CD, tests de charge, interface collections/items.
 
 ### Fait
 
@@ -103,8 +102,16 @@ Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests 
 - [x] Documentation finale (`deploy/README.md`), plan de repli Docker Compose testé et validé, retrait des tâches frontend terminées
 
 ### À faire (Évolutions futures / Limites)
+
 - [ ] Avec la Personne C : validation finale des NetworkPolicy (`deploy/networkpolicies/`) et déploiement du namespace `monitoring`.
 - [ ] Déploiement sur un vrai cluster de staging (hors périmètre du rendu académique, la CI tourne sur kind).
+
+## Limites connues
+
+- **Environnement local** : Le déploiement se fait sur Minikube (dev) et `kind` (CI), pas sur un cluster de production distant.
+- **Frontend** : L'URL de l'API est en dur sur `localhost:8085`, ce qui nécessite des `port-forwards` en local.
+- **Secrets** : Les mots de passe des overlays sont des exemples de développement. En production, une gestion de secrets (Vault, SealedSecrets) serait nécessaire.
+
 ## Structure du dépôt
 
 ```text
@@ -140,127 +147,3 @@ collecta/
 ├── Makefile
 ├── README.md
 └── ...
-```
-
-## Démarrage rapide
-
-### Prérequis
-
-- Docker
-- Docker Compose
-- Java 21
-- Maven ou `./mvnw`
-- (optionnel) Kubernetes / Minikube pour les déploiements ciblés
-
-### Lancer l'infrastructure locale
-
-Tous les services ont un profil : `docker compose up -d` seul ne démarre rien.
-
-```bash
-docker compose --profile dev up -d      # bases PostgreSQL + MinIO + monitoring
-docker compose --profile app up -d --build   # application complète
-```
-
-`auth-service` lit ses clés JWT depuis un dossier hors dépôt (`JWT_KEYS_DIR`, par défaut `./.jwt-keys`, ignoré par Git) contenant `private.pem` et `public.pem` lisibles (chmod 644). Ne jamais les commiter.
-
-### Lancer un service
-
-Exemple pour `media-service` :
-
-```bash
-cd services/media-service
-./mvnw spring-boot:run
-```
-
-### Lancer collection-service et item-service
-
-Chaque service a sa base PostgreSQL (`postgres-collections` sur le port 5435, `postgres-items` sur le port 5436). Pour démarrer les deux bases :
-
-```bash
-docker compose --profile dev up -d postgres-collections postgres-items
-```
-
-Les services lisent `DB_URL`, `DB_USER` et `DB_PASSWORD` (variables d'environnement). Pour utiliser les bases Docker ci-dessus (utilisateur `user`, mot de passe `password`), créez un fichier local `src/main/resources/application-local.yml` (ignoré par Git) :
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5435/collections_db   # 5436 / items_db pour item-service
-    username: user
-    password: password
-```
-
-puis lancez avec le profil `local` :
-
-```bash
-cd services/collection-service
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
-```
-
-Les JWT sont validés avec le JWKS d'`auth-service` (`JWKS_URI`, par défaut `http://localhost:8080/.well-known/jwks.json`).
-
-Pour démarrer le gateway et ses services dépendants (collections, items, médias, bases de données et MinIO) :
-
-```bash
-docker compose --profile app up -d --build gateway-service
-```
-
-### Déployer sur Kubernetes (Minikube)
-
-Prérequis : Docker Desktop, `minikube`, `kubectl`.
-
-```bash
-# 1) créer le namespace et le Secret des clés JWT (voir deploy/README.md)
-make k8s-up                     # ou : sh deploy/scripts/k8s-up.sh dev
-kubectl -n collecta-dev get pods
-```
-
-Le script démarre Minikube (`--cpus=4 --memory=6144 --cni=calico`), active les addons `ingress` et `metrics-server`, construit les images dans Minikube puis applique `deploy/overlays/dev`. Pour accéder à l'API depuis le poste :
-
-```bash
-kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80
-curl -i -H "Host: collecta.local" http://localhost:8080/api/v1/collections   # 401 sans token
-```
-
-Le frontend appelle `http://localhost:8085/api/v1` : ouvrir aussi des port-forwards vers `gateway-service` (8085), `frontend` (4200) et `minio` (9000).
-
-Mise à jour et retour arrière :
-
-```bash
-kubectl -n collecta-dev rollout restart deployment/item-service
-kubectl -n collecta-dev rollout undo deployment/item-service
-```
-
-Le déploiement continu (kind, images taguées SHA, rollback automatique) est décrit dans `deploy/README.md`. Tests de charge : `k6/README.md`. Voir `deploy/README.md` pour la structure et l'ajout d'un service. Les mots de passe des overlays sont des exemples de développement.
-
-### Lancer les tests
-
-```bash
-./mvnw test     # tests unitaires
-./mvnw verify   # + tests d'intégration (Docker requis) + couverture JaCoCo
-```
-
-## Documentation technique
-
-Les services contiennent généralement leur propre README et leur contrat OpenAPI :
-
-- `services/auth-service/README.md`
-- `services/user-service/README.md`
-- `services/media-service/README.md`
-- `services/collection-service/README.md`
-- `services/item-service/README.md`
-- `deploy/README.md` (Kubernetes, CI/CD, rollback)
-- `k6/README.md` (tests de charge et résultats)
-
-## Prochaines étapes
-
-- [ ] compléter les services backend restants
-- [ ] intégrer la gateway avec les services
-- [ ] finaliser le frontend
-- [ ] NetworkPolicies et namespace `monitoring` sur Kubernetes (avec la Personne C)
-- [ ] sécuriser et automatiser la chaîne de production
-- [ ] enrichir la supervision avec alertes et dashboards
-
-## Licence
-
-Projet académique / open source, pensé pour un contexte de cours et de démonstration DevOps.
