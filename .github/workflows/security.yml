@@ -26,6 +26,10 @@ permissions:
   security-events: write   # publication des resultats SARIF dans l'onglet Security
   pull-requests: read
 
+env:
+  # Image officielle de Trivy. Pour figer une version : aquasec/trivy:<version>
+  TRIVY_IMAGE: aquasec/trivy:latest
+
 concurrency:
   group: security-${{ github.ref }}
   cancel-in-progress: true
@@ -46,9 +50,11 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false   # le detail est dans le resume du job
 
   # ============================================================
   # 2. Trivy fs : dependances, secrets et configurations du depot
+  #    Trivy tourne depuis son image Docker officielle (pas d'action tierce).
   # ============================================================
   trivy-fs:
     name: Trivy — depot (deps, secrets, configs)
@@ -56,39 +62,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Scan Trivy (SARIF)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,secret,misconfig
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          skip-dirs: frontend/node_modules
-          format: sarif
-          output: trivy-fs.sarif
-          exit-code: '0'
+      - name: Scan Trivy
+        run: |
+          mkdir -p "$HOME/.cache/trivy"
+          TRIVY="docker run --rm -v $PWD:/src -v $HOME/.cache/trivy:/root/.cache/trivy -w /src $TRIVY_IMAGE"
+          OPTS="fs --scanners vuln,secret,misconfig --severity CRITICAL,HIGH --ignore-unfixed --skip-dirs frontend/node_modules --exit-code 0"
+          $TRIVY $OPTS --format sarif --output trivy-fs.sarif .
+          $TRIVY $OPTS --format table --output trivy-fs.txt .
+          cat trivy-fs.txt
 
       - name: Publier dans l'onglet Security
-        if: always()
+        if: always() && hashFiles('trivy-fs.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
-
-      - name: Rapport lisible (table)
-        if: always()
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,secret,misconfig
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          skip-dirs: frontend/node_modules
-          format: table
-          output: trivy-fs.txt
-          exit-code: '0'
 
       - name: Publier le rapport
         if: always()
@@ -122,33 +110,22 @@ jobs:
       - name: Build de l'image
         run: docker build -t collecta/${{ matrix.service }}:${{ github.sha }} ${{ matrix.context }}
 
-      - name: Scan Trivy (SARIF)
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: collecta/${{ matrix.service }}:${{ github.sha }}
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          format: sarif
-          output: trivy-${{ matrix.service }}.sarif
-          exit-code: '0'
+      - name: Scan Trivy
+        run: |
+          mkdir -p "$HOME/.cache/trivy"
+          TRIVY="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v $PWD:/out -v $HOME/.cache/trivy:/root/.cache/trivy $TRIVY_IMAGE"
+          IMG=collecta/${{ matrix.service }}:${{ github.sha }}
+          OPTS="image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0"
+          $TRIVY $OPTS --format sarif --output /out/trivy-${{ matrix.service }}.sarif $IMG
+          $TRIVY $OPTS --format table --output /out/trivy-${{ matrix.service }}.txt $IMG
+          cat trivy-${{ matrix.service }}.txt
 
       - name: Publier dans l'onglet Security
-        if: always()
+        if: always() && hashFiles(format('trivy-{0}.sarif', matrix.service)) != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-${{ matrix.service }}.sarif
           category: trivy-image-${{ matrix.service }}
-
-      - name: Rapport lisible (table)
-        if: always()
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: collecta/${{ matrix.service }}:${{ github.sha }}
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
-          format: table
-          output: trivy-${{ matrix.service }}.txt
-          exit-code: '0'
 
       - name: Publier le rapport
         if: always()
