@@ -67,7 +67,10 @@ jobs:
         run: |
           mkdir -p "$HOME/.cache/trivy"
           TRIVY="docker run --rm -v $PWD:/src -v $HOME/.cache/trivy:/root/.cache/trivy -w /src $TRIVY_IMAGE"
-          OPTS="fs --scanners vuln,secret,misconfig --severity CRITICAL,HIGH --ignore-unfixed --skip-dirs frontend/node_modules --exit-code 0"
+          # --offline-scan : Trivy ne telecharge pas les POM parents depuis Maven Central
+          # (sinon erreur 429 Too Many Requests). Les dependances Maven sont aussi couvertes
+          # par les scans d'images et par OWASP Dependency-Check.
+          OPTS="fs --offline-scan --scanners vuln,secret,misconfig --severity CRITICAL,HIGH --ignore-unfixed --skip-dirs frontend/node_modules --exit-code 0"
           $TRIVY $OPTS --format sarif --output trivy-fs.sarif .
           $TRIVY $OPTS --format table --output trivy-fs.txt .
           cat trivy-fs.txt
