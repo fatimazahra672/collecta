@@ -290,10 +290,10 @@ jobs:
         run: docker build -t collecta/collection-service:${{ github.sha }} .
 
   # ============================================================
-  # JOB 7 : Build — gateway-service (sans tests pour l'instant)
+  # JOB 7 : Build & Tests — gateway-service (rate limiter)
   # ============================================================
   gateway-service:
-    name: Build — gateway-service
+    name: Build & Test — gateway-service
     needs: changes
     if: ${{ needs.changes.outputs.gateway == 'true' }}
     runs-on: ubuntu-latest
@@ -308,21 +308,38 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Build (sans tests)
+      - name: Build & tests
         working-directory: services/gateway-service
         run: |
           chmod +x mvnw
-          ./mvnw -B clean package -DskipTests=true
+          ./mvnw -B clean verify
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateway-service-test-reports
+          path: services/gateway-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Publier le rapport JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gateway-service-jacoco-report
+          path: services/gateway-service/target/site/jacoco/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Build Docker image
         working-directory: services/gateway-service
         run: docker build -t collecta/gateway-service:${{ github.sha }} .
 
   # ============================================================
-  # JOB 8 : Build — insights-service (sans tests pour l'instant)
+  # JOB 8 : Build & Tests — insights-service (CsvParser, ImportService)
   # ============================================================
   insights-service:
-    name: Build — insights-service
+    name: Build & Test — insights-service
     needs: changes
     if: ${{ needs.changes.outputs.insights == 'true' }}
     runs-on: ubuntu-latest
@@ -337,11 +354,28 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Build (sans tests)
+      - name: Build & tests
         working-directory: services/insights-service
         run: |
           chmod +x mvnw
-          ./mvnw -B clean package -DskipTests=true
+          ./mvnw -B clean verify
+
+      - name: Publier les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: insights-service-test-reports
+          path: services/insights-service/target/surefire-reports/
+          retention-days: 7
+
+      - name: Publier le rapport JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: insights-service-jacoco-report
+          path: services/insights-service/target/site/jacoco/
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Build Docker image
         working-directory: services/insights-service
