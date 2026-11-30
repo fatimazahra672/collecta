@@ -1,0 +1,13 @@
+# Configuration gitleaks de Collecta : regles par defaut + faux positifs documentes
+title = "Collecta gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Faux positifs connus"
+regexTarget = "line"
+regexes = [
+  # Identifiant public du projet SonarCloud, ce n'est pas un secret (le token est dans les secrets GitHub)
+  '''sonar\.projectKey=''',
+]
