@@ -24,7 +24,8 @@ Le dépôt contient aujourd’hui un socle de microservices Java Spring Boot, le
 | Stockage objet | MinIO |
 | Conteneurisation | Docker, Docker Compose |
 | CI/CD | GitHub Actions |
-| Supervision | Prometheus, Grafana, Loki |
+| Supervision | Prometheus, Grafana, Loki, Promtail |
+| Sécurité (DevSecOps) | Gitleaks, Trivy, OWASP Dependency-Check, SonarCloud, OWASP ZAP |
 | Tests | JUnit 5, Mockito, Maven |
 | Déploiement | Kubernetes (Minikube / kind), Kustomize (base + overlays dev/staging/ci), Ingress NGINX, HPA |
 | Tests de charge | k6 |
@@ -38,11 +39,12 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - `services/media-service/` : upload et stockage de médias / avatars
 - `services/collection-service/` : gestion des collections (CRUD, contrôle de propriété, partage public) — port 8082, base `collections_db`
 - `services/item-service/` : gestion des objets/items d'une collection (métadonnées JSONB, tags, recherche full-text + trigram) — port 8083, base `items_db`
-- `services/gateway-service/` : point d'entrée unique / routage
-- `services/insights-service/` : statistiques et analyses
+- `services/gateway-service/` : point d'entrée unique (routage, validation JWT, rate limiting) — port 8085
+- `services/insights-service/` : statistiques et import CSV asynchrone (Goodreads, Letterboxd) — port 8084, base `insights_db`
 - `frontend/` : application cliente
 - `monitoring/` : configuration Prometheus, Grafana, Loki
 - `deploy/` : manifests Kubernetes (Kustomize : `base/`, `overlays/dev|staging|ci`, `scripts/`)
+- `deploy/monitoring/` : Prometheus, Grafana, Loki et Promtail sur Kubernetes (namespace `monitoring`)
 - `security/` : éléments de sécurité / scans
 - `k6/` : tests de charge (voir `k6/README.md`)
 - `tests/` : tests d'intégration et de résilience
@@ -57,16 +59,18 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - [x] Service `auth-service` avec configuration, tests et Dockerfile
 - [x] Service `user-service` avec configuration, tests et Dockerfile
 - [x] Service `media-service` avec configuration, tests, Dockerfile et contrat OpenAPI
-- [ ] Service `gateway-service` finalisé et intégré à la chaîne complète
+- [x] Service `gateway-service` : routage, validation JWT, rate limiting (429), métriques, tests
 - [x] Service `collection-service` : CRUD, contrôle de propriété, partage public, tests, Dockerfile et contrat OpenAPI
 - [x] Service `item-service` : CRUD, JSONB, tags, recherche, résilience (timeout / retry / circuit breaker), tests, Dockerfile et contrat OpenAPI
-- [ ] Service `insights-service` finalisé
+- [x] Service `insights-service` : statistiques, import CSV asynchrone, 26 tests, JaCoCo
 - [ ] Frontend intégré dans l'architecture globale
 - [x] Kubernetes (Kustomize) : PostgreSQL, MinIO, les 7 services et le frontend, validé sur Minikube (10 pods prêts, sondes, HPA, PDB, rolling update, rollback, Ingress)
 - [x] Déploiement CI sur kind avec rollback automatique (`deploy.yml`)
 - [x] Tests de charge k6 et autoscaling HPA validés
-- [ ] NetworkPolicy et namespace `monitoring` sur Kubernetes (Personne C)
-- [ ] Surveillance et alerting complets
+- [x] Namespace `monitoring` sur Kubernetes : Prometheus (7/7 services UP), Grafana, Loki, Promtail
+- [x] Alertes Prometheus (ServiceDown, HighErrorRate, HighLatency, PodRestarts, HighMemory)
+- [x] Pipeline DevSecOps (`security.yml`) : Gitleaks, Trivy, Dependency-Check, SonarCloud ; scan OWASP ZAP
+- [ ] Validation finale des NetworkPolicy (`deploy/networkpolicies/`)
 
 ### Vérification CI/CD
 
@@ -82,6 +86,8 @@ Elle suit le principe suivant :
 - build de l'image Docker associée.
 
 Le déploiement est géré par `.github/workflows/deploy.yml` : validation des manifests (`kubeconform`), puis, sur `main`, déploiement sur un cluster kind avec images taguées par SHA, smoke tests et test de rollback.
+
+La sécurité est gérée par `.github/workflows/security.yml` (à chaque push et PR sur `main`, et chaque lundi) : détection de secrets (Gitleaks), scan du dépôt et des 8 images Docker (Trivy), CVE des dépendances Maven (OWASP Dependency-Check) et analyse statique avec couverture (SonarCloud).
 
 ## Avancement de la Personne B (Rachida Amourak)
 
@@ -106,6 +112,39 @@ Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests 
 - [ ] Avec la Personne C : validation finale des NetworkPolicy (`deploy/networkpolicies/`) et déploiement du namespace `monitoring`.
 - [ ] Déploiement sur un vrai cluster de staging (hors périmètre du rendu académique, la CI tourne sur kind).
 
+## Avancement de la Personne C (Fatima Zohra El Hamdani)
+
+Périmètre : `gateway-service`, `insights-service`, DevSecOps (D4), supervision (D6), tests de résilience (D7), interface statistiques / import CSV.
+
+### Fait
+
+- [x] `gateway-service` : routage de `/api/v1/**` vers les 6 services, validation JWT via le JWKS d'`auth-service` (routes publiques : `/auth/**`, `/public/**`, `/.well-known/**`, `/actuator/**`)
+- [x] Rate limiting par IP (`RateLimitFilter`) : 20 requêtes / 10 s, au-delà `429` avec `Retry-After` et `X-RateLimit-*`, compteur Prometheus des rejets, configurable via `collecta.rate-limit`, 6 tests unitaires
+- [x] `insights-service` : `POST /imports`, `GET /imports/{jobId}`, `GET /stats/overview`, `GET /stats/collections/{id}` ; import CSV asynchrone avec détection automatique Goodreads / Letterboxd, suivi dans `import_jobs`
+- [x] Tests `insights-service` : 26 tests (`CsvParserTest`, `ImportServiceTest` avec Mockito), couverture JaCoCo, jobs CI gateway et insights en `mvn verify`
+- [x] Supervision (`deploy/monitoring/`) : Prometheus avec découverte automatique des pods (7/7 services UP), Grafana provisionné (dashboard « Collecta - Vue globale » : services UP, requêtes/s, erreurs 5xx, latence, JVM, redémarrages, logs), Loki + Promtail
+- [x] Métriques `/actuator/prometheus` exposées sur les 7 services
+- [x] 5 alertes Prometheus : `ServiceDown`, `HighErrorRate`, `HighLatency`, `PodRestarts`, `HighMemory`
+- [x] Pipeline `security.yml` : Gitleaks (historique complet, `.gitleaks.toml`), Trivy (dépôt + 8 images, rapports SARIF), OWASP Dependency-Check (cache NVD, rapports HTML), SonarCloud
+- [x] Scan OWASP ZAP baseline de la gateway : 0 alerte (`docs/reports/zap/zap-gateway.html`)
+- [x] Scénarios joués sur Minikube (détail dans `docs/reports/resilience.md`) :
+
+| ID | Scénario | Résultat |
+| --- | --- | --- |
+| S-1 | API sans JWT, JWT falsifié, invalide, expiré | 401 dans tous les cas (200 avec un JWT valide) |
+| S-3 / R-5 | Rafale de requêtes sur la gateway | 429 au-delà du quota |
+| S-4 | Scan OWASP ZAP baseline | 0 alerte HIGH |
+| R-1 | `kubectl delete pod` (insights-service) | Pod recréé en 1 s, Ready en 81 s (démarrage JVM sur Minikube) |
+| R-4 | Redémarrage de PostgreSQL | Ready en 12 s, services reconnectés sans redémarrage manuel |
+
+### À faire (Évolutions futures / Limites)
+
+- [ ] Avec la Personne B : validation des NetworkPolicy (`deploy/networkpolicies/`) et scénario S-5.
+- [ ] Rendre les contrôles de sécurité bloquants en CI (Trivy CRITICAL/HIGH corrigeables, CVSS ≥ 7).
+- [ ] Scénarios restants : S-2, S-6 (relevé des CRITICAL), R-2 (circuit breaker d'`item-service`), R-3 (Toxiproxy), R-6.
+- [ ] Alertmanager pour l'envoi des notifications, panneau de latence p95, en-têtes de sécurité (HSTS, CSP) sur la gateway.
+- [ ] R-1 : temps de reprise > 30 s à cause du démarrage de la JVM ; piste : 2 répliques minimum pour éviter toute coupure.
+
 ## Limites connues
 
 - **Environnement local** : Le déploiement se fait sur Minikube (dev) et `kind` (CI), pas sur un cluster de production distant.
@@ -119,9 +158,11 @@ collecta/
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml
-│       └── deploy.yml
+│       ├── deploy.yml
+│       └── security.yml
 ├── deploy/
 │   ├── base/
+│   ├── monitoring/
 │   ├── overlays/
 │   │   ├── dev/
 │   │   ├── staging/
@@ -240,6 +281,16 @@ kubectl -n collecta-dev rollout undo deployment/item-service
 
 Le déploiement continu (kind, images taguées SHA, rollback automatique) est décrit dans `deploy/README.md`. Tests de charge : `k6/README.md`. Voir `deploy/README.md` pour la structure et l'ajout d'un service. Les mots de passe des overlays sont des exemples de développement.
 
+### Supervision (Prometheus, Grafana, Loki)
+
+```bash
+kubectl apply -k deploy/monitoring
+kubectl -n monitoring port-forward svc/prometheus 9090:9090     # http://localhost:9090
+kubectl -n monitoring port-forward deploy/grafana 3000:3000     # http://localhost:3000
+```
+
+Le dashboard « Collecta - Vue globale » et les sources Prometheus / Loki sont provisionnés automatiquement. Les alertes sont visibles sur http://localhost:9090/alerts.
+
 ### Lancer les tests
 
 ```bash
@@ -258,6 +309,8 @@ Les services contiennent généralement leur propre README et leur contrat OpenA
 - `services/item-service/README.md`
 - `deploy/README.md` (Kubernetes, CI/CD, rollback)
 - `k6/README.md` (tests de charge et résultats)
+- `docs/reports/resilience.md` (scénarios de sécurité et de résilience)
+- `docs/reports/zap/zap-gateway.html` (rapport OWASP ZAP)
 
 
 ## Licence
