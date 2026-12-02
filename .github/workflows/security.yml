@@ -80,7 +80,8 @@ jobs:
           $TRIVY $OPTS --scanners vuln,secret,misconfig --exit-code 0 --format table --output trivy-fs.txt .
           cat trivy-fs.txt
           # 2) Controle bloquant : vulnerabilites et secrets CRITICAL/HIGH corrigeables
-          $TRIVY $OPTS --scanners vuln,secret --exit-code 1 --format table .
+          # (exceptions documentees et datees dans .trivyignore)
+          $TRIVY $OPTS --scanners vuln,secret --exit-code 1 --ignorefile /src/.trivyignore --format table .
 
       - name: Publier dans l'onglet Security
         if: always() && hashFiles('trivy-fs.sarif') != ''
@@ -133,7 +134,8 @@ jobs:
           $TRIVY $OPTS --exit-code 0 --format table --output /out/trivy-${{ matrix.service }}.txt $IMG
           cat trivy-${{ matrix.service }}.txt
           # 2) Controle bloquant : CRITICAL ou HIGH corrigeable dans l'image
-          $TRIVY $OPTS --exit-code 1 --format table $IMG
+          # (exceptions documentees et datees dans .trivyignore)
+          $TRIVY $OPTS --exit-code 1 --ignorefile /out/.trivyignore --format table $IMG
 
       - name: Publier dans l'onglet Security
         if: always() && hashFiles(format('trivy-{0}.sarif', matrix.service)) != ''

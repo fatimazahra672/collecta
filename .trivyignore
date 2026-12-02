@@ -1,0 +1,17 @@
+# Exceptions de securite documentees (Personne C).
+# Chaque ligne : identifiant de la CVE, puis une date d'expiration (exp:) apres laquelle
+# l'exception est ignoree et la CVE bloque de nouveau la CI. Les rapports (SARIF, tableaux)
+# continuent d'afficher ces CVE : seul le controle bloquant les ignore.
+
+# @angular/router : deni de service par "route outlet matching" en rendu cote serveur (SSR).
+# Aucun correctif pour Angular 18 (corriges en 20.3.33, 21.2.25 et 22.2.1 uniquement).
+# Non applicable : le frontend est servi en fichiers statiques par nginx, sans SSR.
+# A traiter par une montee de version majeure d'Angular.
+CVE-2026-111752 exp:2027-03-01
+
+# spring-framework : deni de service lors de la resolution de ressources statiques.
+# Correctif uniquement en 6.2.19 / 7.0.8 ; gateway-service est en Spring Boot 3.3.5
+# (Spring Framework 6.1), la montee demande Spring Boot 3.4+ et un autre Spring Cloud.
+# Non applicable : gateway-service ne sert aucune ressource statique (aucun
+# ResourceHandler ni RouterFunction dans son code).
+CVE-2026-41842 exp:2027-03-01
