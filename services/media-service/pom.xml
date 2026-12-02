@@ -122,6 +122,22 @@
 			<artifactId>okhttp-jvm</artifactId>
 			<version>5.1.0</version>
 		</dependency>
+		<!-- Versions corrigees des bibliotheques tirees par minio 8.6.0 (CVE Trivy) -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcprov-jdk18on</artifactId>
+			<version>1.85</version>
+		</dependency>
+		<dependency>
+			<groupId>com.google.guava</groupId>
+			<artifactId>guava</artifactId>
+			<version>33.7.2-jre</version>
+		</dependency>
+		<dependency>
+			<groupId>org.xerial.snappy</groupId>
+			<artifactId>snappy-java</artifactId>
+			<version>1.1.10.9</version>
+		</dependency>
 
 		<!-- Thumbnailator pour générer les vignettes -->
 		<dependency>
