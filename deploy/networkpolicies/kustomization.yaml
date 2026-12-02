@@ -7,3 +7,4 @@ resources:
   - 02-collection-service.yaml
   - 03-item-service.yaml
   - 04-postgres.yaml
+  - 05-collecta-apps.yaml
