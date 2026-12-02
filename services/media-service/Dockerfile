@@ -8,6 +8,7 @@ RUN mvn -B package -DskipTests
 
 # Étape 2 : Exécution
 FROM eclipse-temurin:21-jre-alpine
+RUN apk upgrade --no-cache
 RUN addgroup -S app && adduser -S app -G app
 USER app
 WORKDIR /app

@@ -8,6 +8,7 @@ RUN mvn clean package -DskipTests
 
 # Étape 2 : Exécution
 FROM eclipse-temurin:21-jre-alpine
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
 EXPOSE 8085
