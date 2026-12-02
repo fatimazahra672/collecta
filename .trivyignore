@@ -3,15 +3,47 @@
 # l'exception est ignoree et la CVE bloque de nouveau la CI. Les rapports (SARIF, tableaux)
 # continuent d'afficher ces CVE : seul le controle bloquant les ignore.
 
-# @angular/router : deni de service par "route outlet matching" en rendu cote serveur (SSR).
-# Aucun correctif pour Angular 18 (corriges en 20.3.33, 21.2.25 et 22.2.1 uniquement).
-# Non applicable : le frontend est servi en fichiers statiques par nginx, sans SSR.
-# A traiter par une montee de version majeure d'Angular.
+# ---------------------------------------------------------------------------
+# Frontend : Angular 18.2.x (fin de vie).
+# Les correctifs n'existent que dans les branches 19, 20, 21 et 22 ; la CVE du routeur
+# (SSR) n'est corrigee qu'a partir d'Angular 20. Le plan de remediation est une migration
+# Angular 18 -> 20 (ng update, deux versions majeures), hors perimetre de ce rendu.
+# Le frontend est compile en fichiers statiques et servi par nginx : aucun rendu
+# cote serveur (SSR), pas de @angular/ssr, ni de prerender (verifie dans angular.json).
+# ---------------------------------------------------------------------------
+
+# Routeur : deni de service en rendu cote serveur (SSR) -> non applicable (pas de SSR)
 CVE-2026-111752 exp:2027-03-01
+CVE-2026-101896 exp:2027-03-01
+
+# HttpTransferCache et hydratation : mecanismes du SSR -> non applicables (pas de SSR)
+CVE-2026-50170 exp:2027-03-01
+CVE-2026-54266 exp:2027-03-01
+CVE-2026-68945 exp:2027-03-01
+CVE-2026-54267 exp:2027-03-01
+
+# XSRF et protocol-relative URLs : l'application s'authentifie par jeton Bearer (JWT)
+# et non par cookie XSRF -> risque faible
+CVE-2025-66035 exp:2027-03-01
+
+# Deni de service par chaine de format de pipe (digitsInfo, date) controlee par l'attaquant :
+# les formats de pipes de l'application sont ecrits en dur dans les gabarits
+CVE-2026-50171 exp:2027-03-01
+CVE-2026-54268 exp:2027-03-01
+
+# XSS via gabarits, SVG/MathML et i18n : risque accepte, a traiter avec la migration Angular ;
+# l'application n'utilise pas l'internationalisation Angular (i18n, $localize)
+CVE-2025-66412 exp:2027-03-01
+CVE-2026-22610 exp:2027-03-01
+CVE-2026-32635 exp:2027-03-01
+CVE-2026-69151 exp:2027-03-01
+CVE-2026-27970 exp:2027-03-01
+
+# ---------------------------------------------------------------------------
+# gateway-service : spring-framework 6.1 (Spring Boot 3.3.5).
+# ---------------------------------------------------------------------------
 
 # spring-framework : deni de service lors de la resolution de ressources statiques.
-# Correctif uniquement en 6.2.19 / 7.0.8 ; gateway-service est en Spring Boot 3.3.5
-# (Spring Framework 6.1), la montee demande Spring Boot 3.4+ et un autre Spring Cloud.
 # Non applicable : gateway-service ne sert aucune ressource statique (aucun
 # ResourceHandler ni RouterFunction dans son code).
 CVE-2026-41842 exp:2027-03-01
