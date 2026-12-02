@@ -1,0 +1,75 @@
+# Personne C - NetworkPolicy complementaires (S-5)
+# Les NetworkPolicy s'additionnent : ces regles completent 00 a 04 sans les remplacer.
+# Perimetre : seuls les pods du namespace collecta-dev, Prometheus (monitoring)
+# et l'Ingress peuvent joindre les services. PostgreSQL et MinIO restent
+# reserves aux services qui en ont besoin.
+
+# 1) Les pods applicatifs peuvent appeler les autres pods du namespace
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-same-namespace
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {}
+---
+# 2) Services applicatifs : joignables depuis le namespace, Prometheus et l'Ingress uniquement
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-apps-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values: [postgres, minio]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+---
+# 3) PostgreSQL : ouvert aussi aux autres services qui ont une base
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-other-services
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [auth-service, user-service, media-service, insights-service]
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+# 4) MinIO : reserve a media-service
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minio
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: minio
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: media-service
