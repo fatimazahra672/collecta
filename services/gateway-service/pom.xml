@@ -53,6 +53,13 @@
 			<artifactId>spring-security-oauth2-jose</artifactId>
 		</dependency>
 
+		<!-- BouncyCastle (pour le support des clés PEM) -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcprov-jdk18on</artifactId>
+			<version>1.85</version>
+		</dependency>
+
 		<!-- Actuator (pour la supervision Prometheus) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
