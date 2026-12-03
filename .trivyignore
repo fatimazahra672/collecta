@@ -47,3 +47,8 @@ CVE-2026-27970 exp:2027-03-01
 # Non applicable : gateway-service ne sert aucune ressource statique (aucun
 # ResourceHandler ni RouterFunction dans son code).
 CVE-2026-41842 exp:2027-03-01
+# spring-webflux : le correctif n'existe qu'en Spring Framework 7 (Boot 4). Le gateway n'utilise
+# ni endpoints fonctionnels (RouterFunction), ni rendu de vues / SSE : il ne fait que proxifier.
+# Remediation : migration vers Boot 4 (hors perimetre).
+CVE-2026-47892 exp:2027-03-01
+CVE-2026-47890 exp:2027-03-01
