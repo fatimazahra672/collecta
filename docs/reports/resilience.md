@@ -8,16 +8,16 @@ Environnement : Minikube (4 CPU, 6 Go, Calico), namespace `collecta-dev`, accès
 | ID | Scénario | Résultat | Statut |
 | --- | --- | --- | --- |
 | S-1 | JWT absent, falsifié, invalide, expiré | 401 dans tous les cas | Validé |
-| S-2 | Collection d'un autre utilisateur | Non rejoué (contrôle de propriété implémenté par collection-service) | À rejouer |
-| S-3 | Rafale de requêtes | 19 × 401 puis 21 × 429 | Validé (endpoint protégé) |
+| S-2 | Collection d'un autre utilisateur | A lit sa collection (200), B reçoit 404, liste de B vide | Validé |
+| S-3 | Rafale de requêtes | 20 × 401 puis 20 × 429 (rejoué sur le gateway Spring Boot 3.5.14) | Validé (endpoint protégé) |
 | S-4 | OWASP ZAP baseline | 0 alerte (62 règles PASS) | Validé |
 | S-5 | NetworkPolicy | Pod extérieur bloqué, pod interne autorisé, PostgreSQL protégé | Validé |
-| S-6 | Trivy sur les images | Scans automatisés en CI (SARIF), décompte des CRITICAL non relevé | Partiel |
+| S-6 | Trivy sur les images | Trivy bloquant en CI (CRITICAL/HIGH corrigeables) sur le dépôt et les 8 images ; exceptions documentées et datées dans `.trivyignore` | Validé |
 | R-1 | Suppression d'un pod | Recréé en 1 s, Ready en 81 s | Partiel (objectif < 30 s non atteint) |
 | R-2 | collection-service à 0 réplique | Circuit breaker présent dans item-service, non rejoué | À rejouer |
 | R-3 | Latence 2 s (Toxiproxy) | Non réalisé | Non réalisé |
 | R-4 | Redémarrage de PostgreSQL | Ready en 12 s, services reconnectés sans intervention | Validé |
-| R-5 | Pic de trafic sur la gateway | Rate limiting actif (429) ; absence d'OOMKilled non relevée | Partiel |
+| R-5 | Pic de trafic sur la gateway | Rate limiting actif (429) ; aucun OOMKilled sur les 10 pods après les rafales | Validé |
 | R-6 | Image défectueuse et retour arrière | Couvert par la CD de la Personne B (`deploy.yml`, `rollout undo`) | Voir `deploy/README.md` |
 | D-1 à D-4 | Disponibilité sous charge | Couverts par la Personne B (k6, HPA) | Voir `k6/README.md` |
 
@@ -44,11 +44,23 @@ Le cas du jeton expiré a été observé : un jeton obtenu environ 15 minutes pl
 
 Capture : `docs/reports/img/s1-jwt.png`.
 
+## S-2 : isolation des collections
+
+Deux utilisateurs de test (A et B). A crée une collection (`POST /api/v1/collections`, 201), puis chacun tente de la lire par son identifiant.
+
+| Test | Code obtenu | Attendu |
+| --- | --- | --- |
+| A lit sa collection | 200 | 200 |
+| B lit la collection de A | 404 | 403 ou 404 |
+| Liste des collections de B | vide (`totalElements: 0`) | ne contient pas la collection de A |
+
+collection-service répond 404 (et non 403) : l'existence de la collection d'un autre utilisateur n'est pas révélée.
+
 ## S-3 : limitation de débit
 
 Le `RateLimitFilter` de la gateway applique 20 requêtes par fenêtre de 10 s et par IP. Il s'exécute avant Spring Security. Au-delà du quota : `429` avec `Retry-After`, `X-RateLimit-Limit` et `X-RateLimit-Remaining`, et incrément du compteur `collecta_gateway_ratelimit_rejected_total`.
 
-Résultat d'une rafale de 40 requêtes sur `/api/v1/collections` : 19 réponses 401 (requêtes admises mais non authentifiées), puis 21 réponses 429.
+Résultat d'une rafale de 40 requêtes sur `/api/v1/collections` : 20 réponses 401 (requêtes admises mais non authentifiées), puis 20 réponses 429. Le test a été rejoué après la migration du gateway vers Spring Boot 3.5.14.
 
 Limite : le scénario demande 200 requêtes par minute sur l'endpoint public. Le test a été fait sur un endpoint protégé avec le même filtre, qui s'applique à toutes les routes hors `/actuator`.
 
@@ -72,7 +84,17 @@ Le fichier `05` est indispensable : sans lui, `default-deny-all` coupe auth, use
 
 ## S-6 : Trivy
 
-Le workflow `security.yml` scanne le dépôt et les 8 images (7 services et le frontend), avec publication SARIF. Les contrôles sont actuellement en mode rapport (`exit-code 0`). Le décompte des vulnérabilités CRITICAL par image reste à relever dans les rapports.
+Le workflow `security.yml` scanne le dépôt et les 8 images (7 services et le frontend), avec publication SARIF. Les contrôles sont **bloquants** : une vulnérabilité CRITICAL ou HIGH déjà corrigeable (`--ignore-unfixed`) fait échouer le job.
+
+Corrections apportées pour rendre les 8 images conformes :
+- paquets de l'OS : `apk upgrade --no-cache` dans les 8 Dockerfiles ;
+- dépendances Java : versions fixées dans les `pom.xml` (media-service : minio, bcprov, guava, snappy ; gateway-service : migration vers Spring Boot 3.5.14, jackson, micrometer, netty, spring-framework, bcprov).
+
+Exceptions documentées dans `.trivyignore`, chacune avec justification et date d'expiration (`exp:`) :
+- Angular 18 (fin de vie, correctifs uniquement en 19 et plus) : CVE du SSR, de l'hydratation, du XSRF et des pipes, non applicables car le frontend est compilé en fichiers statiques servis par nginx, sans SSR. Remédiation prévue : migration Angular 18 vers 20.
+- spring-webflux (CVE-2026-47892, CVE-2026-47890) : le correctif n'existe qu'en Spring Framework 7 (Spring Boot 4). Le gateway n'utilise ni endpoints fonctionnels ni rendu de vues.
+
+Après expiration d'une exception, la CVE bloque de nouveau la CI.
 
 ## R-1 : suppression d'un pod
 
@@ -103,12 +125,14 @@ kubectl -n collecta-dev get pods -w
 
 ## R-5 : pic de trafic
 
-Le rate limiting se déclenche (voir S-3). La vérification explicite de l'absence d'`OOMKilled` n'a pas été relevée ; commande à lancer après une charge :
+Après les rafales de S-3 (gateway) :
 
 ```cmd
 kubectl -n collecta-dev get pods
-kubectl -n collecta-dev describe pod -l app.kubernetes.io/name=gateway-service | findstr /i "OOMKilled Last"
+kubectl -n collecta-dev describe pod -l app.kubernetes.io/name=gateway-service | findstr /i "OOMKilled Restart Last"
 ```
+
+Résultat : les 10 pods sont `1/1 Running`, et aucun conteneur n'a le motif `OOMKilled`. Le gateway affiche un redémarrage (motif `Error`), survenu plus d'une heure avant les rafales : il n'est pas lié au pic de trafic.
 
 ## Supervision
 
@@ -123,7 +147,9 @@ Le disque de la machine de test (C:) s'est rempli à 100 % à cause du disque vi
 
 ## Limites et actions restantes
 
-- Rejouer S-2, R-2 et R-5 (vérification d'OOMKilled) ; relever les CRITICAL de S-6.
-- Réaliser R-3 (Toxiproxy).
-- Rendre les contrôles CI bloquants (Trivy `exit-code 1`, CVSS ≥ 7, quality gate Sonar).
+- R-2 (collection-service à 0 réplique) : à rejouer.
+- R-3 (latence avec Toxiproxy) : non réalisé.
+- Quality gate SonarCloud non bloquant.
 - Alertmanager, panneau de latence p95, en-têtes de sécurité (HSTS, CSP) sur la gateway.
+- Migration Angular 18 vers 20 et Spring Boot 4 (échéance des exceptions `.trivyignore` : 2027-03-01).
+- `application.yml` du gateway : clés `spring.cloud.gateway.*` à renommer en `spring.cloud.gateway.server.webflux.*` (actuellement remappées automatiquement).
