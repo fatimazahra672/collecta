@@ -8,9 +8,13 @@ name: Security — DevSecOps
 #   5. SonarCloud             -> qualite du code + couverture JaCoCo (si le secret SONAR_TOKEN existe)
 # Le scan dynamique OWASP ZAP se lance sur l'application deployee (voir docs/reports).
 #
-# Les scans sont en mode "rapport" : ils ne bloquent pas la PR sauf gitleaks
-# (un secret commite doit toujours bloquer). Les resultats Trivy apparaissent dans
-# l'onglet Security > Code scanning, les rapports HTML dans les artefacts du run.
+# Controles BLOQUANTS (cahier des charges, section 11) :
+#   - gitleaks : tout secret commite fait echouer le job ;
+#   - Trivy    : vulnerabilite CRITICAL ou HIGH deja corrigeable (--ignore-unfixed) ;
+#   - Dependency-Check : CVSS >= 7 (sur main et le lundi, pas sur les PR : analyse lente).
+# Les rapports (SARIF, tableaux, HTML) sont toujours publies, meme en cas d'echec.
+# Les resultats Trivy apparaissent dans l'onglet Security > Code scanning,
+# les rapports dans les artefacts du run.
 
 on:
   push:
@@ -70,10 +74,14 @@ jobs:
           # --offline-scan : Trivy ne telecharge pas les POM parents depuis Maven Central
           # (sinon erreur 429 Too Many Requests). Les dependances Maven sont aussi couvertes
           # par les scans d'images et par OWASP Dependency-Check.
-          OPTS="fs --offline-scan --scanners vuln,secret,misconfig --severity CRITICAL,HIGH --ignore-unfixed --skip-dirs frontend/node_modules --exit-code 0"
-          $TRIVY $OPTS --format sarif --output trivy-fs.sarif .
-          $TRIVY $OPTS --format table --output trivy-fs.txt .
+          OPTS="fs --offline-scan --severity CRITICAL,HIGH --ignore-unfixed --skip-dirs frontend/node_modules"
+          # 1) Rapport complet (vuln + secrets + misconfig) : ne bloque jamais
+          $TRIVY $OPTS --scanners vuln,secret,misconfig --exit-code 0 --format sarif --output trivy-fs.sarif .
+          $TRIVY $OPTS --scanners vuln,secret,misconfig --exit-code 0 --format table --output trivy-fs.txt .
           cat trivy-fs.txt
+          # 2) Controle bloquant : vulnerabilites et secrets CRITICAL/HIGH corrigeables
+          # (exceptions documentees et datees dans .trivyignore)
+          $TRIVY $OPTS --scanners vuln,secret --exit-code 1 --ignorefile /src/.trivyignore --format table .
 
       - name: Publier dans l'onglet Security
         if: always() && hashFiles('trivy-fs.sarif') != ''
@@ -120,10 +128,14 @@ jobs:
           mkdir -p "$HOME/.cache/trivy"
           TRIVY="docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v $PWD:/out -v $HOME/.cache/trivy:/root/.cache/trivy $TRIVY_IMAGE"
           IMG=collecta/${{ matrix.service }}:${{ github.sha }}
-          OPTS="image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 0"
-          $TRIVY $OPTS --format sarif --output /out/trivy-${{ matrix.service }}.sarif $IMG
-          $TRIVY $OPTS --format table --output /out/trivy-${{ matrix.service }}.txt $IMG
+          OPTS="image --severity CRITICAL,HIGH --ignore-unfixed"
+          # 1) Rapports : ne bloquent jamais
+          $TRIVY $OPTS --exit-code 0 --format sarif --output /out/trivy-${{ matrix.service }}.sarif $IMG
+          $TRIVY $OPTS --exit-code 0 --format table --output /out/trivy-${{ matrix.service }}.txt $IMG
           cat trivy-${{ matrix.service }}.txt
+          # 2) Controle bloquant : CRITICAL ou HIGH corrigeable dans l'image
+          # (exceptions documentees et datees dans .trivyignore)
+          $TRIVY $OPTS --exit-code 1 --ignorefile /out/.trivyignore --format table $IMG
 
       - name: Publier dans l'onglet Security
         if: always() && hashFiles(format('trivy-{0}.sarif', matrix.service)) != ''
@@ -175,13 +187,16 @@ jobs:
           KEY_ARG=""
           if [ -n "$NVD_API_KEY" ]; then KEY_ARG="-DnvdApiKey=$NVD_API_KEY"; fi
           mkdir -p dependency-check-reports
+          FAIL=0
           for svc in auth-service user-service media-service collection-service item-service insights-service gateway-service; do
             echo "::group::$svc"
+            # CVSS >= 7 : le service est marque en echec, mais on analyse quand meme les autres
             (cd services/$svc && chmod +x mvnw && ./mvnw -B -q org.owasp:dependency-check-maven:12.1.0:check \
-                -Dformat=HTML -DfailBuildOnCVSS=11 -DossindexAnalyzerEnabled=false $KEY_ARG) || echo "::warning::$svc : analyse en echec"
+                -Dformat=HTML -DfailBuildOnCVSS=7 -DossindexAnalyzerEnabled=false $KEY_ARG) || { echo "::error::$svc : CVE CVSS >= 7 ou analyse en echec"; FAIL=1; }
             cp services/$svc/target/dependency-check-report.html dependency-check-reports/$svc.html 2>/dev/null || true
             echo "::endgroup::"
           done
+          exit $FAIL
 
       - name: Publier les rapports
         if: always()

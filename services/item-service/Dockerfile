@@ -16,6 +16,7 @@ RUN jlink \
 
 # Etape 3 : Execution
 FROM alpine:3.24
+RUN apk upgrade --no-cache
 RUN apk add --no-cache zlib && addgroup -S app && adduser -S app -G app
 ENV JAVA_HOME=/opt/java/runtime
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
