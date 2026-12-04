@@ -57,5 +57,9 @@
     <cve>CVE-2026-59283</cve>
     <cve>CVE-2026-59313</cve>
   </suppress>
-
+  <suppress until="2027-03-01Z">
+    <notes>Faux positif CPE : CVE-2025-7962 concerne le module SMTP de Jakarta Mail (angus smtp), pas angus-activation.</notes>
+    <packageUrl regex="true">^pkg:maven/org\.eclipse\.angus/angus-activation@.*$</packageUrl>
+    <cve>CVE-2025-7962</cve>
+  </suppress>
 </suppressions>
