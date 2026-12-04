@@ -192,7 +192,7 @@ jobs:
             echo "::group::$svc"
             # CVSS >= 7 : le service est marque en echec, mais on analyse quand meme les autres
             (cd services/$svc && chmod +x mvnw && ./mvnw -B -q org.owasp:dependency-check-maven:12.1.0:check \
-                -Dformat=HTML -DfailBuildOnCVSS=7 -DossindexAnalyzerEnabled=false $KEY_ARG) || { echo "::error::$svc : CVE CVSS >= 7 ou analyse en echec"; FAIL=1; }
+                -Dformat=HTML -DfailBuildOnCVSS=7 -DossindexAnalyzerEnabled=false -DsuppressionFiles=$GITHUB_WORKSPACE/dependency-check-suppressions.xml $KEY_ARG) || { echo "::error::$svc : CVE CVSS >= 7 ou analyse en echec"; FAIL=1; }
             cp services/$svc/target/dependency-check-report.html dependency-check-reports/$svc.html 2>/dev/null || true
             echo "::endgroup::"
           done
