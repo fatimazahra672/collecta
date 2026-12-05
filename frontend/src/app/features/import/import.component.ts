@@ -2,6 +2,8 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { collectionTypeLabel } from '../../shared/item-options';
 
 interface CollectionOption {
   id: string;
@@ -9,18 +11,27 @@ interface CollectionOption {
   type?: string;
 }
 
+interface ImportSummary {
+  created: number;
+  duplicates: number;
+  errors: number;
+  detail: string | null;
+}
+
 @Component({
   selector: 'app-import',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './import.component.html',
   styleUrls: ['./import.component.css']
 })
 export class ImportComponent implements OnInit, OnDestroy {
   private readonly apiUrl = 'http://localhost:8085/api/v1';
+  readonly typeLabel = collectionTypeLabel;
 
   collections: CollectionOption[] = [];
   collectionsLoading = false;
+  isDragging = false;
   selectedCollectionId: string | null = null;
 
   selectedFile: File | null = null;
@@ -35,6 +46,7 @@ export class ImportComponent implements OnInit, OnDestroy {
   error: string | null = null;
 
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private dragDepth = 0;
 
   constructor(private http: HttpClient) {}
 
@@ -48,7 +60,7 @@ export class ImportComponent implements OnInit, OnDestroy {
 
   loadCollections(): void {
     this.collectionsLoading = true;
-    this.http.get<any>(`${this.apiUrl}/collections`).subscribe({
+    this.http.get<any>(`${this.apiUrl}/collections?size=100`).subscribe({
       next: (res) => {
         // La réponse peut être une liste simple ou une page { content: [...] } / { items: [...] }
         const list = Array.isArray(res) ? res : (res?.content ?? res?.items ?? []);
@@ -67,7 +79,60 @@ export class ImportComponent implements OnInit, OnDestroy {
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.selectedFile = input.files && input.files.length > 0 ? input.files[0] : null;
+    const file = input.files?.[0] ?? null;
+    input.value = '';
+    this.setSelectedFile(file);
+  }
+
+  onDragEnter(event: DragEvent): void {
+    event.preventDefault();
+    if (this.uploading || this.isRunning) return;
+    this.dragDepth++;
+    this.isDragging = true;
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    if (this.uploading || this.isRunning) return;
+    this.dragDepth = Math.max(0, this.dragDepth - 1);
+    this.isDragging = this.dragDepth > 0;
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+  }
+
+  onFileDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragDepth = 0;
+    this.isDragging = false;
+    if (this.uploading || this.isRunning) return;
+    this.setSelectedFile(event.dataTransfer?.files[0] ?? null);
+  }
+
+  removeSelectedFile(): void {
+    this.selectedFile = null;
+    this.error = null;
+  }
+
+  formatFileSize(size: number): string {
+    if (size < 1024) return `${size} o`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} Ko`;
+    return `${(size / (1024 * 1024)).toFixed(1)} Mo`;
+  }
+
+  get parsedSummary(): ImportSummary | null {
+    if (!this.summary) return null;
+    const match = this.summary.match(
+      /^(\d+) élément\(s\) créé\(s\) · (\d+) doublon\(s\) ignoré\(s\) · (\d+) erreur\(s\)(?: — (.*))?$/
+    );
+    if (!match) return null;
+    return {
+      created: Number(match[1]),
+      duplicates: Number(match[2]),
+      errors: Number(match[3]),
+      detail: match[4] ?? null
+    };
   }
 
   get canUpload(): boolean {
@@ -88,7 +153,7 @@ export class ImportComponent implements OnInit, OnDestroy {
   }
 
   upload(): void {
-    if (!this.selectedFile || !this.selectedCollectionId) return;
+    if (!this.selectedFile || !this.selectedCollectionId || this.uploading || this.isRunning) return;
 
     this.stopPolling();
     this.resetJob();
@@ -137,6 +202,17 @@ export class ImportComponent implements OnInit, OnDestroy {
     this.progress = this.totalRows > 0 ? Math.round((this.processedRows / this.totalRows) * 100) : 0;
     // À la fin, errorMessage contient le résumé : créés · doublons · erreurs
     this.summary = job.errorMessage ?? null;
+  }
+
+  private setSelectedFile(file: File | null): void {
+    if (!file) return;
+    this.error = null;
+    if (!file.name.toLowerCase().endsWith('.csv') || file.size === 0) {
+      this.selectedFile = null;
+      this.error = 'Sélectionnez un fichier CSV non vide.';
+      return;
+    }
+    this.selectedFile = file;
   }
 
   private resetJob(): void {

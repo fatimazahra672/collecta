@@ -43,9 +43,25 @@ export class PublicCollectionComponent implements OnInit {
       items: this.itemService.getPublicItems(token)
     }).pipe(
       switchMap(({ collection, items }) => {
-        this.collection = collection;
         this.itemCount = items.totalElements;
-        return this.loadCovers(items.content);
+        const collectionCover = collection.coverMediaId
+          ? this.mediaService.getPublicMediaById(collection.coverMediaId).pipe(
+              map((media) => media.thumbnailLargeUrl || media.thumbnailSmallUrl || media.objectKey),
+              catchError((error: unknown) => {
+                console.error(error);
+                return of(null);
+              })
+            )
+          : of(null);
+        return forkJoin({
+          items: this.loadCovers(items.content),
+          coverUrl: collectionCover
+        }).pipe(
+          map(({ items: loadedItems, coverUrl }) => {
+            this.collection = { ...collection, coverUrl };
+            return loadedItems;
+          })
+        );
       })
     ).subscribe({
       next: (items) => {
