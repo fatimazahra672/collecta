@@ -11,7 +11,8 @@ name: Security — DevSecOps
 # Controles BLOQUANTS (cahier des charges, section 11) :
 #   - gitleaks : tout secret commite fait echouer le job ;
 #   - Trivy    : vulnerabilite CRITICAL ou HIGH deja corrigeable (--ignore-unfixed) ;
-#   - Dependency-Check : CVSS >= 7 (sur main et le lundi, pas sur les PR : analyse lente).
+#   - Dependency-Check : CVSS >= 7 (sur main et le lundi, pas sur les PR : analyse lente) ;
+#   - SonarCloud : quality gate (sonar.qualitygate.wait=true).
 # Les rapports (SARIF, tableaux, HTML) sont toujours publies, meme en cas d'echec.
 # Les resultats Trivy apparaissent dans l'onglet Security > Code scanning,
 # les rapports dans les artefacts du run.
@@ -209,6 +210,7 @@ jobs:
   # ============================================================
   # 5. SonarCloud : qualite du code + couverture JaCoCo
   #    Saute proprement tant que le secret SONAR_TOKEN n'est pas configure.
+  #    La quality gate est bloquante (sonar.qualitygate.wait=true).
   # ============================================================
   sonarcloud:
     name: SonarCloud — qualite du code
@@ -253,5 +255,7 @@ jobs:
       - name: Analyse SonarCloud
         if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@v4
+        with:
+          args: -Dsonar.qualitygate.wait=true
         env:
           SONAR_HOST_URL: https://sonarcloud.io
