@@ -7,6 +7,11 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { StatsService, OverviewStats } from '../../core/services/stats.service';
 
+interface TagUsage {
+  name: string;
+  itemCount: number;
+}
+
 @Component({
   selector: 'app-stats',
   standalone: true,
@@ -32,6 +37,10 @@ export class StatsComponent implements OnInit {
   loading = true;
   error: string | null = null;
   hasTypeData = false;
+  tagUsage: TagUsage[] = [];
+  tagCloudLoading = true;
+  tagCloudError: string | null = null;
+  tagCloudExpanded = false;
 
   // --- Données des graphiques ---
   public pieChartData: ChartData<'doughnut'> = { labels: [], datasets: [{ data: [], backgroundColor: [] }] };
@@ -51,6 +60,7 @@ export class StatsComponent implements OnInit {
   };
   public barChartOptions: ChartOptions<'bar'> = {
     responsive: true,
+    maintainAspectRatio: false,
     plugins: { legend: { display: false } },
     scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
   };
@@ -101,6 +111,31 @@ export class StatsComponent implements OnInit {
 
     // 3. Répartition par type : type de chaque collection × nombre d'éléments
     this.loadTypeDistribution(headers);
+
+    // 4. Tags réellement associés aux éléments de l'utilisateur
+    this.http.get<TagUsage[]>(`${this.apiUrl}/items/stats/by-tag`, { headers }).subscribe({
+      next: (tags) => {
+        this.tagUsage = tags;
+        this.tagCloudLoading = false;
+      },
+      error: (error: unknown) => {
+        console.error(error);
+        this.tagCloudError = 'Impossible de charger les tags.';
+        this.tagCloudLoading = false;
+      }
+    });
+  }
+
+  tagSize(itemCount: number): string {
+    const largestCount = this.tagUsage[0]?.itemCount ?? 1;
+    const ratio = itemCount / largestCount;
+    if (ratio >= 0.75) return 'text-base font-semibold';
+    if (ratio >= 0.4) return 'text-sm font-medium';
+    return 'text-xs';
+  }
+
+  get visibleTagUsage(): TagUsage[] {
+    return this.tagCloudExpanded ? this.tagUsage : this.tagUsage.slice(0, 6);
   }
 
   private loadTypeDistribution(headers: Record<string, string>): void {

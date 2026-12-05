@@ -1,92 +1,190 @@
-<div class="mx-auto max-w-3xl p-6">
-  <h1 class="mb-2 text-2xl font-bold">Importer des données</h1>
-  <p class="mb-6 text-gray-600">
-    Importez un export CSV Goodreads (livres) ou Letterboxd (films) dans une de vos collections.
-  </p>
-
-  <div class="rounded-lg border bg-white p-6 shadow">
-    <!-- Choix de la collection -->
-    <label for="import-collection" class="mb-2 block font-medium">Collection de destination</label>
-    <select
-      id="import-collection"
-      class="block w-full rounded border p-2"
-      [(ngModel)]="selectedCollectionId"
-      [disabled]="collectionsLoading || isRunning"
-    >
-      <option [ngValue]="null" disabled>
-        {{ collectionsLoading ? 'Chargement des collections…' : 'Choisissez une collection' }}
-      </option>
-      <option *ngFor="let c of collections" [ngValue]="c.id">
-        {{ c.name }}<ng-container *ngIf="c.type"> ({{ c.type }})</ng-container>
-      </option>
-    </select>
-    <p *ngIf="!collectionsLoading && collections.length === 0" class="mt-2 text-sm text-gray-600">
-      Vous n'avez encore aucune collection : créez-en une avant d'importer.
+<main class="w-full px-4 py-8 sm:px-6 sm:py-10">
+  <header class="mb-8">
+    <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-indigo-600">Votre bibliothèque</p>
+    <h1 class="text-3xl font-bold tracking-tight text-gray-900">Importer des données</h1>
+    <p class="mt-3 max-w-2xl text-gray-600">
+      Ajoutez facilement vos livres Goodreads ou vos films Letterboxd à une collection.
     </p>
+  </header>
 
-    <!-- Choix du fichier -->
-    <label for="import-file" class="mb-2 mt-5 block font-medium">Fichier CSV</label>
-    <input
-      id="import-file"
-      type="file"
-      accept=".csv,text/csv"
-      class="block w-full rounded border p-2"
-      [disabled]="isRunning"
-      (change)="onFileSelected($event)"
-    />
-    <p *ngIf="selectedFile" class="mt-2 text-sm text-gray-600">
-      Fichier sélectionné : {{ selectedFile.name }}
-    </p>
+  <section class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+    <div class="space-y-8">
+      <section aria-labelledby="import-step-collection">
+        <div class="mb-4 flex items-center gap-3">
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700">1</span>
+          <div>
+            <h2 id="import-step-collection" class="font-bold text-gray-900">Choisissez une collection</h2>
+            <p class="text-sm text-gray-500">Sélectionnez où ajouter les nouveaux éléments.</p>
+          </div>
+        </div>
 
-    <button
-      type="button"
-      class="mt-5 rounded bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-      [disabled]="!canUpload"
-      (click)="upload()"
-    >
-      {{ uploading ? 'Envoi en cours…' : 'Lancer l’import' }}
-    </button>
-  </div>
+        @if (collectionsLoading) {
+          <div class="h-12 animate-pulse rounded-xl bg-gray-100" aria-label="Chargement des collections"></div>
+        } @else if (collections.length === 0) {
+          <div class="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/60 p-5">
+            <p class="font-semibold text-gray-900">Aucune collection disponible</p>
+            <p class="mt-1 text-sm text-gray-600">Créez une collection avant de lancer un import.</p>
+            <a routerLink="/collections"
+              class="mt-3 inline-flex items-center gap-2 font-semibold text-indigo-700 hover:text-indigo-800">
+              Créer une collection
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        } @else {
+          <label for="import-collection" class="sr-only">Collection de destination</label>
+          <select id="import-collection" [(ngModel)]="selectedCollectionId"
+            [disabled]="uploading || isRunning"
+            class="block w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 shadow-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-gray-50">
+            <option [ngValue]="null" disabled>Choisissez une collection</option>
+            @for (collection of collections; track collection.id) {
+              <option [ngValue]="collection.id">
+                {{ collection.name }}{{ collection.type ? ' · ' + typeLabel(collection.type) : '' }}
+              </option>
+            }
+          </select>
+        }
+      </section>
 
-  <div *ngIf="error" class="mt-4 rounded border border-red-200 bg-red-50 p-4 text-red-700" role="alert">
-    {{ error }}
-  </div>
+      <section aria-labelledby="import-step-file">
+        <div class="mb-4 flex items-center gap-3">
+          <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-700">2</span>
+          <div>
+            <h2 id="import-step-file" class="font-bold text-gray-900">Ajoutez votre fichier CSV</h2>
+            <p class="text-sm text-gray-500">Exporté depuis Goodreads ou Letterboxd.</p>
+          </div>
+        </div>
 
-  <div *ngIf="jobId" class="mt-4 rounded-lg border bg-white p-6 shadow" aria-live="polite">
-    <h2 class="font-semibold">État de l’import</h2>
-    <p
-      class="mt-2 font-medium"
-      [class.text-green-700]="status === 'COMPLETED'"
-      [class.text-red-700]="status === 'FAILED'"
-    >
-      {{ statusLabel }}
-    </p>
-    <p class="mt-1 text-sm text-gray-600">Identifiant : {{ jobId }}</p>
+        <label for="import-file"
+          class="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 px-5 py-7 text-center transition hover:border-indigo-400 hover:bg-indigo-50/50 focus-within:ring-2 focus-within:ring-indigo-200"
+          [class.border-indigo-500]="isDragging"
+          [class.bg-indigo-50]="isDragging"
+          [class.cursor-not-allowed]="uploading || isRunning"
+          [class.opacity-60]="uploading || isRunning"
+          (dragenter)="onDragEnter($event)"
+          (dragleave)="onDragLeave($event)"
+          (dragover)="onDragOver($event)"
+          (drop)="onFileDrop($event)">
+          <input id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-file-help" class="sr-only"
+            [disabled]="uploading || isRunning" (change)="onFileSelected($event)" />
+          <span class="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-indigo-600 shadow-sm">
+            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0L7 9m5-5 5 5M5 14v4a2 2 0 002 2h10a2 2 0 002-2v-4" />
+            </svg>
+          </span>
+          <span class="font-semibold text-gray-900">
+            {{ isDragging ? 'Relâchez pour ajouter votre fichier' : 'Déposez votre fichier ici ou parcourez vos fichiers' }}
+          </span>
+          <span id="import-file-help" class="mt-1 text-sm text-gray-500">Fichier CSV Goodreads ou Letterboxd</span>
+        </label>
 
-    <div class="mt-4">
-      <div class="mb-1 flex justify-between text-sm text-gray-600">
-        <span>{{ processedRows }} / {{ totalRows }} lignes traitées</span>
-        <span>{{ progress }}%</span>
-      </div>
-      <div
-        class="h-3 overflow-hidden rounded-full bg-gray-200"
-        role="progressbar"
-        [attr.aria-valuenow]="progress"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        [attr.aria-label]="'Progression de l’import : ' + progress + '%'"
-      >
-        <div
-          class="h-full transition-all"
-          [class.bg-indigo-600]="status !== 'FAILED'"
-          [class.bg-red-600]="status === 'FAILED'"
-          [style.width.%]="progress"
-        ></div>
+        @if (selectedFile) {
+          <div class="mt-3 flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v11a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M8 13h8M8 17h8" />
+              </svg>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-semibold text-gray-900">{{ selectedFile.name }}</span>
+              <span class="text-xs text-gray-500">{{ formatFileSize(selectedFile.size) }} · CSV</span>
+            </span>
+            <button type="button" (click)="removeSelectedFile()" [disabled]="uploading || isRunning"
+              aria-label="Retirer le fichier sélectionné"
+              class="rounded-lg p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50">
+              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+        }
+      </section>
+
+      @if (error) {
+        <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {{ error }}
+        </div>
+      }
+
+      <div class="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-xs text-gray-500">Les éléments déjà présents seront ignorés.</p>
+        <button type="button" (click)="upload()" [disabled]="!canUpload"
+          class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+          @if (uploading) {
+            <svg class="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" class="opacity-25" />
+              <path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          }
+          {{ uploading ? 'Envoi en cours…' : 'Lancer l’import' }}
+        </button>
       </div>
     </div>
+  </section>
 
-    <p *ngIf="summary" class="mt-4 rounded bg-gray-50 p-3 text-sm text-gray-700">
-      {{ summary }}
-    </p>
-  </div>
-</div>
+  @if (jobId) {
+    <section class="mt-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7"
+      aria-live="polite" aria-labelledby="import-status-title">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="import-status-title" class="text-lg font-bold text-gray-900">Progression de l’import</h2>
+          <p class="mt-1 text-sm text-gray-500">{{ processedRows }} sur {{ totalRows }} lignes traitées</p>
+        </div>
+        <span class="rounded-full px-3 py-1 text-sm font-semibold"
+          [class.bg-indigo-50]="isRunning"
+          [class.text-indigo-700]="isRunning"
+          [class.bg-emerald-50]="status === 'COMPLETED'"
+          [class.text-emerald-700]="status === 'COMPLETED'"
+          [class.bg-red-50]="status === 'FAILED'"
+          [class.text-red-700]="status === 'FAILED'">
+          {{ statusLabel }}
+        </span>
+      </div>
+
+      <div class="mt-5">
+        <div class="mb-2 flex justify-between text-sm font-medium text-gray-600">
+          <span>Traitement du fichier</span>
+          <span>{{ progress }}%</span>
+        </div>
+        <div class="h-3 overflow-hidden rounded-full bg-gray-100"
+          role="progressbar"
+          [attr.aria-valuenow]="progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-label]="'Progression de l’import : ' + progress + '%'">
+          <div class="h-full rounded-full transition-all duration-500"
+            [class.bg-indigo-600]="status !== 'FAILED'"
+            [class.bg-red-500]="status === 'FAILED'"
+            [style.width.%]="progress"></div>
+        </div>
+      </div>
+
+      @if (parsedSummary; as result) {
+        <div class="mt-5 grid grid-cols-3 gap-3">
+          <div class="rounded-xl bg-emerald-50 p-3 text-center">
+            <p class="text-2xl font-bold text-emerald-700">{{ result.created }}</p>
+            <p class="text-xs font-medium text-emerald-800">Créés</p>
+          </div>
+          <div class="rounded-xl bg-amber-50 p-3 text-center">
+            <p class="text-2xl font-bold text-amber-700">{{ result.duplicates }}</p>
+            <p class="text-xs font-medium text-amber-800">Doublons ignorés</p>
+          </div>
+          <div class="rounded-xl bg-red-50 p-3 text-center">
+            <p class="text-2xl font-bold text-red-700">{{ result.errors }}</p>
+            <p class="text-xs font-medium text-red-800">Erreurs</p>
+          </div>
+        </div>
+        @if (result.detail) {
+          <p class="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-sm text-gray-600">{{ result.detail }}</p>
+        }
+      } @else if (summary) {
+        <p class="mt-5 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-700">{{ summary }}</p>
+      }
+
+      <details class="mt-4">
+        <summary class="cursor-pointer text-xs font-medium text-gray-500 hover:text-gray-700">Détails techniques</summary>
+        <p class="mt-2 break-all text-xs text-gray-400">Identifiant : {{ jobId }}</p>
+      </details>
+    </section>
+  }
+</main>

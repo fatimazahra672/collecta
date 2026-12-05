@@ -2,10 +2,12 @@ import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { UserService, Profile } from '../../../core/services/user.service';
 import { MediaService } from '../../../core/services/media.service';
 import { Collection, CollectionService } from '../../../core/services/collection.service';
 import { ItemService } from '../../../core/services/item.service';
+import { collectionTypeLabel } from '../../../shared/item-options';
 
 @Component({
   selector: 'app-profile',
@@ -27,6 +29,7 @@ export class ProfileComponent implements OnInit {
   collectionCount = 0;
   itemCount = 0;
   statsErrorMessage: string | null = null;
+  readonly typeLabel = collectionTypeLabel;
 
   constructor(
     private fb: FormBuilder,
@@ -97,7 +100,8 @@ export class ProfileComponent implements OnInit {
     this.statsErrorMessage = null;
     this.collectionService.getMyCollections('', 100).subscribe({
       next: (page) => {
-        this.collections = page.content.slice(0, 5);
+        const recentCollections = page.content.slice(0, 5);
+        this.collections = recentCollections;
         this.collectionCount = page.totalElements;
         const ids = page.content.map((collection) => collection.id);
         this.itemService.getCollectionCounts(ids).subscribe({
@@ -107,12 +111,52 @@ export class ProfileComponent implements OnInit {
             console.error(error);
           }
         });
+        if (recentCollections.length) {
+          forkJoin(recentCollections.map((collection) => this.loadCollectionCover(collection))).subscribe({
+            next: (collections) => this.collections = collections,
+            error: (error: unknown) => {
+              console.error(error);
+            }
+          });
+        }
       },
       error: (error: unknown) => {
         this.statsErrorMessage = 'Les statistiques de la bibliothèque sont indisponibles.';
         console.error(error);
       }
     });
+  }
+
+  private loadCollectionCover(collection: Collection): Observable<Collection> {
+    if (collection.coverMediaId) {
+      return this.loadCoverMedia(collection, collection.coverMediaId);
+    }
+    if (!collection.coverItemId) {
+      return of(collection);
+    }
+
+    return this.itemService.getItemById(collection.coverItemId).pipe(
+      switchMap((item) => item.coverMediaId
+        ? this.loadCoverMedia(collection, item.coverMediaId)
+        : of(collection)),
+      catchError((error: unknown) => {
+        console.error(error);
+        return of(collection);
+      })
+    );
+  }
+
+  private loadCoverMedia(collection: Collection, mediaId: string): Observable<Collection> {
+    return this.mediaService.getMediaById(mediaId).pipe(
+      map((media) => ({
+        ...collection,
+        coverUrl: media.thumbnailLargeUrl || media.objectKey
+      })),
+      catchError((error: unknown) => {
+        console.error(error);
+        return of(collection);
+      })
+    );
   }
 
   resetForm(): void {
