@@ -62,4 +62,9 @@
     <packageUrl regex="true">^pkg:maven/org\.eclipse\.angus/angus-activation@.*$</packageUrl>
     <cve>CVE-2025-7962</cve>
   </suppress>
+    <suppress until="2027-03-01Z">
+        <notes>Faux positif CPE : CVE-2022-31691 concerne l'extension Spring Tools (Eclipse / VS Code) avant 4.17, pas la bibliotheque spring-boot-devtools. Dependance de developpement (scope runtime, optional), non embarquee dans l'image de production. A reverifier a l'expiration.</notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring-boot-devtools@.*$</packageUrl>
+        <cve>CVE-2022-31691</cve>
+    </suppress>
 </suppressions>
