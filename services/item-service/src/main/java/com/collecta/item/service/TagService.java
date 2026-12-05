@@ -23,8 +23,9 @@ public class TagService {
         this.tags = tags;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<TagResponse> list(UUID ownerId) {
+        tags.deleteUnusedByOwnerId(ownerId);
         return tags.findByOwnerIdOrderByNameAsc(ownerId).stream()
                 .map(t -> new TagResponse(t.getId(), t.getName())).toList();
     }
@@ -43,6 +44,11 @@ public class TagService {
     public void delete(UUID ownerId, UUID id) {
         Tag tag = tags.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> new NotFoundException("Tag introuvable"));
         tags.delete(tag); // les lignes item_tags sont supprimees par ON DELETE CASCADE
+    }
+
+    @Transactional
+    public void deleteUnused(UUID ownerId) {
+        tags.deleteUnusedByOwnerId(ownerId);
     }
 
     /** Retrouve ou cree les tags demandes (par nom, sans distinction de casse). */

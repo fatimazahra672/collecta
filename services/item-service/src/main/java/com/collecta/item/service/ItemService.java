@@ -6,6 +6,7 @@ import com.collecta.item.dto.ItemUpdateRequest;
 import com.collecta.item.dto.PageResponse;
 import com.collecta.item.dto.PublicItemResponse;
 import com.collecta.item.dto.CollectionItemCount;
+import com.collecta.item.dto.TagUsage;
 import com.collecta.item.entity.Item;
 import com.collecta.item.exception.NotFoundException;
 import com.collecta.item.repository.ItemRepository;
@@ -78,7 +79,10 @@ public class ItemService {
 
     @Transactional
     public long deleteByCollection(UUID ownerId, UUID collectionId) {
-        return items.deleteByOwnerIdAndCollectionId(ownerId, collectionId);
+        long deletedItems = items.deleteByOwnerIdAndCollectionId(ownerId, collectionId);
+        items.flush();
+        tags.deleteUnused(ownerId);
+        return deletedItems;
     }
 
     @Transactional
@@ -93,7 +97,12 @@ public class ItemService {
         if (r.notes() != null) item.setNotes(r.notes());
         if (r.metadata() != null) item.setMetadata(mapper.metadataToJson(r.metadata()));
         if (r.tags() != null) item.setTags(tags.resolve(ownerId, r.tags()));
-        return mapper.toResponse(items.save(item));
+        ItemResponse response = mapper.toResponse(items.save(item));
+        if (r.tags() != null) {
+            items.flush();
+            tags.deleteUnused(ownerId);
+        }
+        return response;
     }
 
     @Transactional
@@ -108,12 +117,17 @@ public class ItemService {
         item.setNotes(r.notes());
         item.setMetadata(mapper.metadataToJson(r.metadata()));
         item.setTags(tags.resolve(ownerId, r.tags()));
-        return mapper.toResponse(items.save(item));
+        ItemResponse response = mapper.toResponse(items.save(item));
+        items.flush();
+        tags.deleteUnused(ownerId);
+        return response;
     }
 
     @Transactional
     public void delete(UUID ownerId, UUID id) {
         items.delete(findOwned(ownerId, id));
+        items.flush();
+        tags.deleteUnused(ownerId);
     }
 
     @Transactional(readOnly = true)
@@ -162,5 +176,10 @@ public class ItemService {
             result.put(row[0].toString(), (Long) row[1]);
         }
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public List<TagUsage> countByTag(UUID ownerId) {
+        return items.countByTagForOwner(ownerId);
     }
 }
