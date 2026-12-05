@@ -12,7 +12,7 @@ import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-//@Component
+@Component
 public class UserHeaderFilter implements GlobalFilter, Ordered {
 
     @Override
