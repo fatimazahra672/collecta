@@ -24,7 +24,7 @@ public class ResilienceConfig {
     public RestClient collectionRestClient(@Value("${collecta.collection-service.url}") String baseUrl,
                                            @Value("${collecta.collection-service.connect-timeout-ms}") long connectTimeoutMs,
                                            @Value("${collecta.collection-service.read-timeout-ms}") long readTimeoutMs) {
-        HttpClient httpClient = HttpClient.newBuilder()
+        HttpClient httpClient = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofMillis(connectTimeoutMs))
                 .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
