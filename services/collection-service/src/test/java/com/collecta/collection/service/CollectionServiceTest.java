@@ -46,10 +46,13 @@ class CollectionServiceTest {
     void create_setsOwnerFromJwt() {
         when(repository.save(any(Collection.class))).thenAnswer(i -> i.getArgument(0));
 
-        CollectionResponse r = service.create(owner, new CollectionRequest("  Livres de SF ", "desc", "book"));
+        UUID coverMediaId = UUID.randomUUID();
+        CollectionResponse r = service.create(owner,
+                new CollectionRequest("  Livres de SF ", "desc", "book", coverMediaId));
 
         assertEquals("Livres de SF", r.name());
         assertEquals("BOOK", r.type());
+        assertEquals(coverMediaId, r.coverMediaId());
         assertFalse(r.isPublic());
     }
 
@@ -67,10 +70,41 @@ class CollectionServiceTest {
         when(repository.findByIdAndOwnerId(id, owner)).thenReturn(Optional.of(c));
         when(repository.save(c)).thenReturn(c);
 
-        CollectionResponse r = service.update(owner, id, new CollectionUpdateRequest("Nouveau nom", null, null, null));
+        CollectionResponse r = service.update(owner, id,
+                new CollectionUpdateRequest("Nouveau nom", null, null, null, null));
 
         assertEquals("Nouveau nom", r.name());
         assertEquals("BOOK", r.type());
+    }
+
+    @Test
+    void updateCoverMedia_clearsItemCover() {
+        Collection c = owned();
+        c.setCoverItemId(UUID.randomUUID());
+        UUID coverMediaId = UUID.randomUUID();
+        when(repository.findByIdAndOwnerId(id, owner)).thenReturn(Optional.of(c));
+        when(repository.save(c)).thenReturn(c);
+
+        CollectionResponse r = service.update(owner, id,
+                new CollectionUpdateRequest(null, null, null, null, coverMediaId));
+
+        assertEquals(coverMediaId, r.coverMediaId());
+        assertNull(r.coverItemId());
+    }
+
+    @Test
+    void updateCoverItem_clearsMediaCover() {
+        Collection c = owned();
+        c.setCoverMediaId(UUID.randomUUID());
+        UUID coverItemId = UUID.randomUUID();
+        when(repository.findByIdAndOwnerId(id, owner)).thenReturn(Optional.of(c));
+        when(repository.save(c)).thenReturn(c);
+
+        CollectionResponse r = service.update(owner, id,
+                new CollectionUpdateRequest(null, null, null, coverItemId, null));
+
+        assertEquals(coverItemId, r.coverItemId());
+        assertNull(r.coverMediaId());
     }
 
     @Test

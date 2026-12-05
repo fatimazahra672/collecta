@@ -45,6 +45,7 @@ public class CollectionService {
         c.setName(request.name().trim());
         c.setDescription(request.description());
         c.setType(request.type().trim().toUpperCase());
+        c.setCoverMediaId(request.coverMediaId());
         return CollectionResponse.from(repository.save(c));
     }
 
@@ -59,7 +60,14 @@ public class CollectionService {
         if (request.name() != null) c.setName(request.name().trim());
         if (request.description() != null) c.setDescription(request.description());
         if (request.type() != null) c.setType(request.type().trim().toUpperCase());
-        if (request.coverItemId() != null) c.setCoverItemId(request.coverItemId());
+        if (request.coverItemId() != null) {
+            c.setCoverItemId(request.coverItemId());
+            c.setCoverMediaId(null);
+        }
+        if (request.coverMediaId() != null) {
+            c.setCoverMediaId(request.coverMediaId());
+            c.setCoverItemId(null);
+        }
         return CollectionResponse.from(repository.save(c));
     }
 
@@ -69,6 +77,10 @@ public class CollectionService {
         c.setName(request.name().trim());
         c.setDescription(request.description());
         c.setType(request.type().trim().toUpperCase());
+        if (request.coverMediaId() != null) {
+            c.setCoverMediaId(request.coverMediaId());
+            c.setCoverItemId(null);
+        }
         return CollectionResponse.from(repository.save(c));
     }
 
