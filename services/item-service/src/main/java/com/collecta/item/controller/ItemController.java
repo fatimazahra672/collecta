@@ -6,6 +6,7 @@ import com.collecta.item.dto.ItemResponse;
 import com.collecta.item.dto.ItemUpdateRequest;
 import com.collecta.item.dto.PageResponse;
 import com.collecta.item.dto.CollectionItemCount;
+import com.collecta.item.dto.TagUsage;
 import com.collecta.item.service.ItemService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -117,6 +118,11 @@ public class ItemController {
     @GetMapping("/items/stats/by-month")
     public Map<String, Long> countByMonth(@AuthenticationPrincipal Jwt jwt) {
         return service.countByMonth(userId(jwt));
+    }
+
+    @GetMapping("/items/stats/by-tag")
+    public List<TagUsage> countByTag(@AuthenticationPrincipal Jwt jwt) {
+        return service.countByTag(userId(jwt));
     }
 
     static UUID userId(Jwt jwt) {
