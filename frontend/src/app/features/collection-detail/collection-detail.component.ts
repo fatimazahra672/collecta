@@ -1,29 +1,32 @@
-import { Component, DestroyRef, OnInit } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { EMPTY, Observable, Subject, catchError, debounceTime, distinctUntilChanged, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { Collection, CollectionService } from '../../core/services/collection.service';
 import { CreateItemRequest, Item, ItemService } from '../../core/services/item.service';
 import { MediaService } from '../../core/services/media.service';
-import { TagService } from '../../core/services/tag.service';
 import { ItemDetailComponent } from '../items/item-detail/item-detail.component';
 import { StarRatingComponent } from '../../shared/components/star-rating/star-rating.component';
 import { MetadataEditorComponent } from '../../shared/components/metadata-editor/metadata-editor.component';
-import { DEFAULT_ITEM_STATUS, ITEM_STATUSES, placeholderColor, statusTextClass } from '../../shared/item-options';
+import { DEFAULT_ITEM_STATUS, ITEM_STATUSES, placeholderColor, statusPillClass } from '../../shared/item-options';
 
 @Component({
   selector: 'app-collection-detail',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, RouterLink, ItemDetailComponent, StarRatingComponent, MetadataEditorComponent],
-  templateUrl: './collection-detail.component.html'
+  templateUrl: './collection-detail.component.html',
+  styleUrl: './collection-detail.component.css'
 })
 export class CollectionDetailComponent implements OnInit {
   collectionId: string | null = null;
   collection: Collection | null = null;
   items: Item[] = [];
   availableTags: string[] = [];
+  tagsLoading = false;
+  tagsErrorMessage: string | null = null;
+  tagsExpanded = false;
   selectedCoverItemId: string | null = null;
   savingCollectionCover = false;
   loading = true;
@@ -40,13 +43,17 @@ export class CollectionDetailComponent implements OnInit {
   shareErrorMessage: string | null = null;
   shareCopied = false;
   selectedItemId: string | null = null;
+  openItemMenuId: string | null = null;
+  deletingItemId: string | null = null;
+  deleteItemErrorMessage: string | null = null;
+  openItemInEditMode = false;
   searchQuery = '';
   selectedTag: string | null = null;
   private readonly reloadItems$ = new Subject<void>();
   private readonly searchChanges$ = new Subject<string>();
 
   readonly statusOptions = ITEM_STATUSES;
-  readonly statusTextClass = statusTextClass;
+  readonly statusPillClass = statusPillClass;
   readonly placeholderColor = placeholderColor;
 
   constructor(
@@ -54,7 +61,6 @@ export class CollectionDetailComponent implements OnInit {
     private itemService: ItemService,
     private collectionService: CollectionService,
     private mediaService: MediaService,
-    private tagService: TagService,
     private fb: FormBuilder,
     private destroyRef: DestroyRef
   ) {
@@ -123,6 +129,8 @@ export class CollectionDetailComponent implements OnInit {
   }
 
   loadItems(): void {
+    this.openItemMenuId = null;
+    this.deleteItemErrorMessage = null;
     this.reloadItems$.next();
   }
 
@@ -132,6 +140,17 @@ export class CollectionDetailComponent implements OnInit {
       this.searchQuery = input.value;
       this.searchChanges$.next(this.searchQuery);
     }
+  }
+
+  itemCardDetails(item: Item): string {
+    return [item.subtitle, item.creator]
+      .filter((value): value is string => value !== null && value.trim().length > 0)
+      .join(' · ');
+  }
+
+  clearSearch(): void {
+    this.searchQuery = '';
+    this.searchChanges$.next('');
   }
 
   selectTag(tag: string | null): void {
@@ -146,10 +165,39 @@ export class CollectionDetailComponent implements OnInit {
   }
 
   private loadTags(): void {
-    this.tagService.getTags().subscribe({
-      next: (tags) => this.availableTags = tags.map((tag) => tag.name),
-      error: (error: unknown) => console.error(error)
+    if (!this.collectionId) {
+      return;
+    }
+
+    this.tagsLoading = true;
+    this.tagsErrorMessage = null;
+    this.loadCollectionItemPages(this.collectionId).pipe(
+      map((items): string[] => [...new Set(items.flatMap((item) => item.tags))].sort((a, b) => a.localeCompare(b))),
+      catchError((error: unknown) => {
+        this.tagsErrorMessage = 'Impossible de charger les tags de cette collection.';
+        console.error(error);
+        return of<string[]>([]);
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe((tags) => {
+      this.availableTags = tags;
+      this.tagsLoading = false;
+      if (this.selectedTag && !tags.includes(this.selectedTag)) {
+        this.selectedTag = null;
+        this.loadItems();
+      }
     });
+  }
+
+  private loadCollectionItemPages(collectionId: string, page = 0, collected: Item[] = []): Observable<Item[]> {
+    return this.itemService.getItemsByCollection(collectionId, { page, size: 100 }).pipe(
+      switchMap((response) => {
+        const items = [...collected, ...response.content];
+        return page + 1 < response.totalPages
+          ? this.loadCollectionItemPages(collectionId, page + 1, items)
+          : of(items);
+      })
+    );
   }
 
   private loadItemCovers(items: Item[]): void {
@@ -162,7 +210,7 @@ export class CollectionDetailComponent implements OnInit {
       this.mediaService.getMediaById(item.coverMediaId!).pipe(
         map((media) => ({
           id: item.id,
-          coverUrl: media.thumbnailSmallUrl || media.thumbnailLargeUrl || media.objectKey
+          coverUrl: media.thumbnailLargeUrl || media.objectKey || media.thumbnailSmallUrl
         })),
         catchError((error: unknown) => {
           console.error(error);
@@ -413,14 +461,62 @@ export class CollectionDetailComponent implements OnInit {
     });
   }
 
-  openItemModal(id: string): void {
+  openItemModal(id: string, startInEditMode = false): void {
+    this.openItemMenuId = null;
     this.selectedItemId = id;
+    this.openItemInEditMode = startInEditMode;
   }
 
   closeItemModal(): void {
     this.selectedItemId = null;
+    this.openItemInEditMode = false;
     this.loadItems();
     this.loadTags();
+  }
+
+  toggleItemMenu(itemId: string, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.openItemMenuId = this.openItemMenuId === itemId ? null : itemId;
+  }
+
+  openItemForEditing(itemId: string, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.openItemModal(itemId, true);
+  }
+
+  deleteItemFromList(item: Item, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.openItemMenuId = null;
+    if (this.deletingItemId || !window.confirm(`Supprimer « ${item.title} » définitivement ?`)) {
+      return;
+    }
+
+    this.deletingItemId = item.id;
+    this.deleteItemErrorMessage = null;
+    this.itemService.deleteItem(item.id).subscribe({
+      next: () => {
+        this.deletingItemId = null;
+        if (this.selectedCoverItemId === item.id) {
+          this.selectedCoverItemId = null;
+        }
+        this.loadItems();
+        this.loadTags();
+      },
+      error: (error: unknown) => {
+        this.deletingItemId = null;
+        this.deleteItemErrorMessage = 'Impossible de supprimer cet élément.';
+        console.error(error);
+      }
+    });
+  }
+
+  @HostListener('document:click')
+  @HostListener('document:keydown.escape')
+  closeItemMenu(): void {
+    this.openItemMenuId = null;
   }
 
   async copyShareLink(): Promise<void> {
