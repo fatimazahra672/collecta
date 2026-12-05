@@ -14,11 +14,13 @@ public record CollectionResponse(
         boolean isPublic,
         String shareToken,
         UUID coverItemId,
+        UUID coverMediaId,
         Instant createdAt,
         Instant updatedAt) {
 
     public static CollectionResponse from(Collection c) {
         return new CollectionResponse(c.getId(), c.getName(), c.getDescription(), c.getType(),
-                c.isPublicAccess(), c.getShareToken(), c.getCoverItemId(), c.getCreatedAt(), c.getUpdatedAt());
+                c.isPublicAccess(), c.getShareToken(), c.getCoverItemId(), c.getCoverMediaId(),
+                c.getCreatedAt(), c.getUpdatedAt());
     }
 }

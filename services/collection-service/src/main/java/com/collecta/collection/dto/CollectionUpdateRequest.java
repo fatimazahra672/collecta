@@ -9,5 +9,6 @@ public record CollectionUpdateRequest(
         @Size(min = 1, max = 120) String name,
         @Size(max = 2000) String description,
         @Size(min = 1, max = 32) String type,
-        UUID coverItemId) {
+        UUID coverItemId,
+        UUID coverMediaId) {
 }

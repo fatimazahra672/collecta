@@ -83,6 +83,32 @@ class CollectionApiTest {
     }
 
     @Test
+    void createWithUploadedCover_returnsCoverMediaIdInPrivateAndPublicViews() throws Exception {
+        UUID coverMediaId = UUID.randomUUID();
+        MvcResult result = mvc.perform(post("/api/v1/collections").with(as(aya))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Avec couverture\",\"type\":\"book\",\"coverMediaId\":\""
+                                + coverMediaId + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.coverMediaId").value(coverMediaId.toString()))
+                .andReturn();
+        Matcher idMatcher = Pattern.compile("\"id\":\"([0-9a-f-]{36})\"")
+                .matcher(result.getResponse().getContentAsString());
+        idMatcher.find();
+        String collectionId = idMatcher.group(1);
+
+        MvcResult shareResult = mvc.perform(post("/api/v1/collections/" + collectionId + "/share").with(as(aya)))
+                .andExpect(status().isOk()).andReturn();
+        Matcher tokenMatcher = Pattern.compile("\"shareToken\":\"([^\"]+)\"")
+                .matcher(shareResult.getResponse().getContentAsString());
+        tokenMatcher.find();
+
+        mvc.perform(get("/api/v1/public/collections/" + tokenMatcher.group(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coverMediaId").value(coverMediaId.toString()));
+    }
+
+    @Test
     void ownerSeesOwnCollection_butOtherUserGets404() throws Exception {
         String id = createCollection(aya);
 

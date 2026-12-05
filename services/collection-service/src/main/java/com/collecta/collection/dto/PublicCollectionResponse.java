@@ -10,9 +10,11 @@ public record PublicCollectionResponse(
         String name,
         String description,
         String type,
-        UUID coverItemId) {
+        UUID coverItemId,
+        UUID coverMediaId) {
 
     public static PublicCollectionResponse from(Collection c) {
-        return new PublicCollectionResponse(c.getId(), c.getName(), c.getDescription(), c.getType(), c.getCoverItemId());
+        return new PublicCollectionResponse(c.getId(), c.getName(), c.getDescription(), c.getType(),
+                c.getCoverItemId(), c.getCoverMediaId());
     }
 }

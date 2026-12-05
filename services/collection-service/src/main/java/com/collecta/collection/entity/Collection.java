@@ -41,6 +41,9 @@ public class Collection {
     @Column(name = "cover_item_id")
     private UUID coverItemId;
 
+    @Column(name = "cover_media_id")
+    private UUID coverMediaId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -74,6 +77,8 @@ public class Collection {
     public void setShareToken(String shareToken) { this.shareToken = shareToken; }
     public UUID getCoverItemId() { return coverItemId; }
     public void setCoverItemId(UUID coverItemId) { this.coverItemId = coverItemId; }
+    public UUID getCoverMediaId() { return coverMediaId; }
+    public void setCoverMediaId(UUID coverMediaId) { this.coverMediaId = coverMediaId; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }
