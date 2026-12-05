@@ -57,3 +57,5 @@ Thumbs.db
 keys/
 kubectl
 minikube
+database/
+manga-import-test.csv
