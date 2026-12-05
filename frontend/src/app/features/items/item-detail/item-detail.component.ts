@@ -16,6 +16,7 @@ import { statusOptionsFor, statusPillClass } from '../../../shared/item-options'
 })
 export class ItemDetailComponent implements OnInit {
   @Input({ required: true }) itemId!: string;
+  @Input() startInEditMode = false;
   @Output() close = new EventEmitter<void>();
   @Output() coverSelected = new EventEmitter<string>();
 
@@ -66,6 +67,9 @@ export class ItemDetailComponent implements OnInit {
       next: (item) => {
         this.item = item;
         this.loading = false;
+        if (this.startInEditMode) {
+          this.startEditing();
+        }
         if (item.coverMediaId) {
           this.loadCover(item.coverMediaId);
         }

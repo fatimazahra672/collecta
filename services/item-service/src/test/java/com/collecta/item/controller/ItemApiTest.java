@@ -210,15 +210,71 @@ class ItemApiTest {
     }
 
     @Test
-    void tags_createListDelete_andDuplicateIs409() throws Exception {
-        mvc.perform(post("/api/v1/tags").with(as(aya)).contentType(MediaType.APPLICATION_JSON)
+    void tagUsage_countsOnlyTagsCurrentlyUsedByOwnedItems() throws Exception {
+        UUID collection = UUID.randomUUID();
+        addItem(aya, collection, "{\"title\":\"Dune\",\"tags\":[\"classique\",\"space-opera\"]}");
+        addItem(aya, collection, "{\"title\":\"Fondation\",\"tags\":[\"classique\"]}");
+        addItem(sara, collection, "{\"title\":\"Neuromancien\",\"tags\":[\"cyberpunk\"]}");
+
+        mvc.perform(get("/api/v1/items/stats/by-tag").with(as(aya)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].name").value("classique"))
+        .andExpect(jsonPath("$[0].itemCount").value(2))
+        .andExpect(jsonPath("$[1].name").value("space-opera"))
+        .andExpect(jsonPath("$[1].itemCount").value(1));
+    }
+
+    @Test
+    void unusedTags_areRemovedWhenItemTagsOrItemsAreRemoved() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID collection = UUID.randomUUID();
+        addItem(owner, collection, "{\"title\":\"Dune\",\"tags\":[\"abandoned\",\"shared\"]}");
+        addItem(owner, collection, "{\"title\":\"Fondation\",\"tags\":[\"shared\"]}");
+
+        String duneId = com.jayway.jsonpath.JsonPath.read(
+        mvc.perform(get("/api/v1/collections/" + collection + "/items").with(as(owner)).param("q", "Dune"))
+                .andReturn().getResponse().getContentAsString(),
+        "$.content[0].id");
+        mvc.perform(patch("/api/v1/items/" + duneId).with(as(owner))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"tags\":[]}"))
+        .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/tags").with(as(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].name").value("shared"));
+
+        String fondationId = com.jayway.jsonpath.JsonPath.read(
+        mvc.perform(get("/api/v1/collections/" + collection + "/items").with(as(owner)).param("q", "Fondation"))
+                .andReturn().getResponse().getContentAsString(),
+        "$.content[0].id");
+        mvc.perform(delete("/api/v1/items/" + fondationId).with(as(owner))).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/tags").with(as(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isEmpty());
+
+        UUID otherCollection = UUID.randomUUID();
+        addItem(owner, otherCollection, "{\"title\":\"Collection item\",\"tags\":[\"collection-only\"]}");
+        mvc.perform(delete("/api/v1/collections/" + otherCollection + "/items").with(as(owner)))
+        .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/tags").with(as(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void tags_createDuplicateIs409_andUnusedTagsAreRemovedOnList() throws Exception {
+        UUID owner = UUID.randomUUID();
+        mvc.perform(post("/api/v1/tags").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Favori\"}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.name").value("favori"));
-        mvc.perform(post("/api/v1/tags").with(as(aya)).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/v1/tags").with(as(owner)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"favori\"}"))
                 .andExpect(status().isConflict());
-        mvc.perform(get("/api/v1/tags").with(as(aya)))
-                .andExpect(jsonPath("$[0].name").value("favori"));
+        mvc.perform(get("/api/v1/tags").with(as(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$").isEmpty());
         mvc.perform(get("/api/v1/tags").with(as(sara))).andExpect(jsonPath("$").isEmpty());
     }
 }

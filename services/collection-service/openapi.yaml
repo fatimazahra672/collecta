@@ -38,6 +38,11 @@ paths:
         '404': {description: Inexistante OU appartenant a un autre utilisateur}
     patch:
       summary: Modifier (champs absents = inchanges)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CollectionUpdateRequest'}
       responses:
         '200': {description: OK}
         '404': {description: Introuvable}
@@ -79,3 +84,12 @@ components:
         name: {type: string, maxLength: 120}
         description: {type: string, maxLength: 2000}
         type: {type: string, maxLength: 32, example: BOOK}
+        coverMediaId: {type: string, format: uuid, nullable: true}
+    CollectionUpdateRequest:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        description: {type: string, maxLength: 2000}
+        type: {type: string, minLength: 1, maxLength: 32}
+        coverItemId: {type: string, format: uuid, nullable: true}
+        coverMediaId: {type: string, format: uuid, nullable: true}

@@ -21,6 +21,7 @@ export interface CreateCollectionRequest {
   name: string;
   description: string | null;
   type: string;
+  coverMediaId?: string;
 }
 
 export interface UpdateCollectionRequest {
@@ -28,6 +29,7 @@ export interface UpdateCollectionRequest {
   description?: string | null;
   type?: string;
   coverItemId?: string;
+  coverMediaId?: string;
 }
 
 export interface PublicCollection {
@@ -36,8 +38,8 @@ export interface PublicCollection {
   description: string | null;
   type: string;
   coverItemId: string | null;
-  coverMediaId: string | null; 
-  coverUrl: string | null;       
+  coverMediaId: string | null;
+  coverUrl?: string | null;
 }
 
 export interface ShareResponse {

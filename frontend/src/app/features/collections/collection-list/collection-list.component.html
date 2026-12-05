@@ -1,21 +1,54 @@
-<div class="p-8">
+<div class="p-4 sm:p-6 lg:p-8">
   <!-- Header -->
-  <div class="flex justify-between items-center mb-8">
-    <h1 class="text-3xl font-bold text-gray-900">Mes collections</h1>
+  <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-indigo-600">Votre bibliothèque</p>
+      <h1 class="text-3xl font-bold tracking-tight text-gray-900">Mes collections</h1>
+      @if (!loading && !errorMessage) {
+        <p class="mt-1 text-sm text-gray-500">
+          {{ filteredCollections.length }} collection{{ filteredCollections.length === 1 ? '' : 's' }}
+        </p>
+      }
+    </div>
     <button type="button" (click)="openCreateDialog()"
-      class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-semibold transition flex items-center gap-2">
-      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus-visible:bg-indigo-700">
+      <svg aria-hidden="true" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
       </svg>
       Nouvelle collection
     </button>
   </div>
 
-  <div class="mb-6">
-    <label class="sr-only" for="collection-search">Rechercher une collection</label>
-    <input id="collection-search" type="search" [value]="searchQuery" (input)="onSearchChange($event)"
-      placeholder="Rechercher par nom, description ou type..."
-      class="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+  <div class="mb-6 flex flex-col gap-3 sm:flex-row">
+    <div class="relative min-w-0 flex-1">
+      <label class="sr-only" for="collection-search">Rechercher une collection</label>
+      <svg aria-hidden="true" class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400"
+        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="7" stroke-width="2"/>
+        <path stroke-linecap="round" stroke-width="2" d="m20 20-4-4"/>
+      </svg>
+      <input id="collection-search" type="search" [value]="searchQuery" (input)="onSearchChange($event)"
+        placeholder="Rechercher par nom, description ou type..."
+        class="w-full rounded-xl border border-gray-300 bg-white py-3 pl-11 pr-11 transition placeholder:text-gray-400 focus:border-indigo-500 focus:outline-none" />
+      @if (searchQuery) {
+        <button type="button" (click)="clearSearch()" aria-label="Effacer la recherche"
+          class="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:bg-gray-100 focus-visible:text-gray-700">
+          <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-width="2" d="m6 6 12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      }
+    </div>
+    <div class="sm:w-52">
+      <label class="sr-only" for="collection-type-filter">Filtrer par type</label>
+      <select id="collection-type-filter" [value]="selectedType" (change)="onTypeFilterChange($event)"
+        class="w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-700 transition focus:border-indigo-500 focus:outline-none">
+        <option value="">Tous les types</option>
+        @for (option of collectionTypeFilters; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
   </div>
 
   @if (deleteErrorMessage) {
@@ -27,68 +60,135 @@
 
   <!-- Loading -->
   @if (loading) {
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       @for (i of [1,2,3,4,5,6]; track i) {
-        <div class="h-48 bg-gray-200 rounded-2xl animate-pulse"></div>
+        <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <div class="aspect-[3/4] animate-pulse bg-gray-200"></div>
+          <div class="space-y-3 p-4">
+            <div class="h-5 w-3/4 animate-pulse rounded bg-gray-200"></div>
+            <div class="h-4 w-1/2 animate-pulse rounded bg-gray-100"></div>
+            <div class="h-4 w-full animate-pulse rounded bg-gray-100"></div>
+            <div class="h-4 w-2/3 animate-pulse rounded bg-gray-100"></div>
+          </div>
+        </div>
       }
     </div>
   }
 
   <!-- Erreur -->
   @else if (errorMessage) {
-    <div class="bg-red-50 text-red-700 p-4 rounded-lg">{{ errorMessage }}</div>
+    <div role="alert" class="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700 sm:flex-row sm:items-center sm:justify-between">
+      <p>{{ errorMessage }}</p>
+      <button type="button" (click)="loadCollections()"
+        class="self-start rounded-lg px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 focus:outline-none focus-visible:bg-red-100 sm:self-auto">
+        Réessayer
+      </button>
+    </div>
   }
 
   <!-- État vide -->
-  @else if (collections.length === 0) {
-    <div class="text-center py-20 bg-white rounded-2xl border border-gray-200 border-dashed">
-      @if (searchQuery.trim()) {
-        <p class="text-gray-500 text-lg mb-4">Aucune collection ne correspond à votre recherche.</p>
-      } @else {
-        <p class="text-gray-500 text-lg mb-4">Vous n'avez pas encore de collection.</p>
-        <button type="button" (click)="openCreateDialog()"
-          class="text-indigo-600 font-semibold hover:underline">Créer ma première collection</button>
-      }
+  @else if (collections.length === 0 && !searchQuery.trim() && !selectedType) {
+    <div class="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
+      <div class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+        <svg aria-hidden="true" class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+            d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10ZM8 5V3.5A1.5 1.5 0 0 1 9.5 2h5A1.5 1.5 0 0 1 16 3.5V5"/>
+        </svg>
+      </div>
+      <h2 class="text-lg font-semibold text-gray-900">Votre bibliothèque commence ici</h2>
+      <p class="mx-auto mt-2 max-w-md text-sm text-gray-500">Créez une collection pour organiser vos livres, films, jeux et bien plus.</p>
+      <button type="button" (click)="openCreateDialog()"
+        class="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus-visible:bg-indigo-700">
+        <svg aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+        </svg>
+        Créer ma première collection
+      </button>
+    </div>
+  }
+
+  @else if (filteredCollections.length === 0) {
+    <div class="rounded-2xl border border-gray-200 bg-white px-6 py-16 text-center">
+      <h2 class="text-lg font-semibold text-gray-900">Aucun résultat</h2>
+      <p class="mt-2 text-sm text-gray-500">Aucune collection ne correspond à votre recherche ou à ce type.</p>
+      <button type="button" (click)="clearFilters()"
+        class="mt-4 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 focus:outline-none focus-visible:bg-indigo-50">
+        Effacer les filtres
+      </button>
     </div>
   }
 
   <!-- Grille de collections -->
   @else {
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      @for (col of collections; track col.id) {
-        <article class="overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:shadow-lg">
-          <a [routerLink]="['/collections', col.id]" class="group block">
-            <div class="h-40 {{ placeholderColor(col.id) }} flex items-center justify-center overflow-hidden">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      @for (col of filteredCollections; track col.id) {
+        <article class="relative rounded-2xl border border-gray-200 bg-white transition duration-200 hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:transform-none">
+          <a [routerLink]="['/collections', col.id]" class="group block overflow-hidden rounded-t-2xl focus:outline-none">
+            <div class="relative aspect-[3/4] {{ placeholderColor(col.id) }} flex items-center justify-center overflow-hidden">
               @if (col.coverUrl) {
                 <img [src]="col.coverUrl" [alt]="'Couverture de ' + col.name" class="h-full w-full object-cover"
                   (error)="col.coverUrl = null" />
               } @else {
                 <span class="text-5xl font-bold text-white/70">{{ col.name.charAt(0).toUpperCase() }}</span>
               }
-            </div>
-            <div class="p-5 pb-2">
-            <h3 class="text-lg font-bold text-gray-900 group-hover:text-indigo-600 transition">{{ col.name }}</h3>
-              <p class="mt-1 text-sm text-gray-500">
-                {{ typeLabel(col.type) }} · {{ col.itemCount == null ? 'nombre indisponible' : col.itemCount + ' éléments' }}
-              </p>
-              @if (col.description) {
-                <p class="mt-2 line-clamp-2 text-sm text-gray-600">{{ col.description }}</p>
-              }
+              <span class="absolute right-3 top-3 rounded-full bg-indigo-600/20 px-3 py-1 text-xs font-semibold text-white/80 shadow-sm">
+                {{ col.isPublic ? 'Partagée' : 'Privée' }}
+              </span>
             </div>
           </a>
-          <div class="flex items-center justify-between px-5 pb-4">
-            <span class="inline-block rounded-full px-3 py-1 text-xs font-semibold"
-                  [ngClass]="col.isPublic ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'">
-              {{ col.isPublic ? 'Partagée' : 'Privée' }}
-            </span>
-            <div class="flex gap-2">
-              <button type="button" (click)="openEditDialog(col, $event)"
-                class="rounded-lg px-3 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50">Modifier</button>
-              <button type="button" (click)="deleteCollection(col, $event)" [disabled]="deletingCollectionId === col.id"
-                class="rounded-lg px-3 py-1 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">
-                {{ deletingCollectionId === col.id ? 'Suppression…' : 'Supprimer' }}
-              </button>
+          <div class="p-4 pb-3">
+            <div class="flex items-center justify-between gap-2">
+              <a [routerLink]="['/collections', col.id]" class="group min-w-0 flex-1 focus:outline-none">
+                <h3 class="truncate text-base font-semibold leading-6 text-gray-900 transition group-hover:text-indigo-600"
+                  [title]="col.name">{{ col.name }}</h3>
+              </a>
+              <div class="relative shrink-0">
+                <button type="button" (click)="toggleCollectionMenu(col.id, $event)"
+                  [attr.aria-label]="'Options pour ' + col.name"
+                  [attr.aria-expanded]="openMenuCollectionId === col.id"
+                  class="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:bg-gray-100 focus-visible:text-gray-700">
+                  <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="2"/>
+                    <circle cx="12" cy="12" r="2"/>
+                    <circle cx="19" cy="12" r="2"/>
+                  </svg>
+                </button>
+                @if (openMenuCollectionId === col.id) {
+                  <div class="absolute right-0 top-full z-20 mt-1 min-w-[9rem] rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                    <button type="button" (click)="openEditDialog(col, $event)"
+                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus-visible:bg-indigo-50">
+                      <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25Zm17.71-10.04a1 1 0 0 0 0-1.42l-2.5-2.5a1 1 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 2-1.66Z"/>
+                      </svg>
+                      Modifier
+                    </button>
+                    <button type="button" (click)="deleteCollection(col, $event)"
+                      [disabled]="deletingCollectionId === col.id"
+                      class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50 focus:outline-none focus-visible:bg-red-50 disabled:opacity-50">
+                      <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm-3 6h12l-1 12H7L6 9Zm3 2v8h2v-8H9Zm4 0v8h2v-8h-2Z"/>
+                      </svg>
+                      {{ deletingCollectionId === col.id ? 'Suppression…' : 'Supprimer' }}
+                    </button>
+                  </div>
+                }
+              </div>
             </div>
+            <p class="mt-1 text-sm text-indigo-700/80">
+              {{ typeLabel(col.type) }} · {{ col.itemCount == null ? 'nombre indisponible' : col.itemCount + ' élément' + (col.itemCount === 1 ? '' : 's') }}
+            </p>
+            @if (col.description) {
+              <button type="button" (click)="toggleDescription(col.id, $event)"
+                [attr.aria-expanded]="expandedDescriptionCollectionId === col.id"
+                [attr.aria-label]="(expandedDescriptionCollectionId === col.id ? 'Réduire' : 'Afficher') + ' la description de ' + col.name"
+                [attr.title]="expandedDescriptionCollectionId === col.id ? 'Réduire la description' : 'Afficher la description complète'"
+                [class.truncate]="expandedDescriptionCollectionId !== col.id"
+                [class.whitespace-normal]="expandedDescriptionCollectionId === col.id"
+                [class.break-words]="expandedDescriptionCollectionId === col.id"
+                class="mt-2 block w-full cursor-pointer text-left text-sm text-gray-600 hover:text-gray-800 focus:outline-none focus-visible:text-gray-900">
+                {{ col.description }}
+              </button>
+            }
           </div>
         </article>
       }
@@ -100,20 +200,20 @@
 @if (createDialogOpen) {
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
     <section role="dialog" aria-modal="true" aria-labelledby="create-collection-title"
-      class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+      class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
       <div class="mb-6 flex items-center justify-between">
         <h2 id="create-collection-title" class="text-2xl font-bold text-gray-900">
           {{ editingCollectionId ? 'Modifier la collection' : 'Nouvelle collection' }}
         </h2>
         <button type="button" (click)="closeCreateDialog()" aria-label="Fermer"
-          class="rounded-lg px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100">×</button>
+          class="rounded-lg px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100 focus:outline-none focus-visible:bg-gray-100">×</button>
       </div>
 
       <form [formGroup]="createForm" (ngSubmit)="createCollection()" class="space-y-5">
         <div>
           <label for="collection-name" class="mb-1 block text-sm font-medium text-gray-700">Nom</label>
           <input id="collection-name" type="text" formControlName="name" maxlength="120" autofocus
-            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200" />
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none" />
           @if (createForm.get('name')?.touched && createForm.get('name')?.invalid) {
             <p class="mt-1 text-sm text-red-600">Le nom est obligatoire (120 caractères maximum).</p>
           }
@@ -122,13 +222,13 @@
         <div>
           <label for="collection-description" class="mb-1 block text-sm font-medium text-gray-700">Description</label>
           <textarea id="collection-description" formControlName="description" maxlength="2000" rows="3"
-            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"></textarea>
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none"></textarea>
         </div>
 
         <div>
           <label for="collection-type" class="mb-1 block text-sm font-medium text-gray-700">Type</label>
           <select id="collection-type" formControlName="type"
-            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+            class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none">
             @for (option of typeOptions; track option.value) {
               <option [value]="option.value">{{ option.label }}</option>
             }
@@ -138,6 +238,40 @@
           }
         </div>
 
+        @if (createForm.get('type')?.value === 'other') {
+          <div>
+            <label for="collection-custom-type" class="mb-1 block text-sm font-medium text-gray-700">Précisez le type</label>
+            <input id="collection-custom-type" type="text" formControlName="customType" maxlength="32"
+              placeholder="Ex. Bandes dessinées"
+              class="w-full rounded-lg border border-gray-300 px-4 py-3 focus:border-indigo-500 focus:outline-none" />
+            @if (createForm.get('customType')?.touched && createForm.get('customType')?.invalid) {
+              <p class="mt-1 text-sm text-red-600">Le type personnalisé est obligatoire (32 caractères maximum).</p>
+            }
+          </div>
+        }
+
+        @if (!editingCollectionId) {
+          <div>
+            <label for="collection-cover" class="mb-1 block text-sm font-medium text-gray-700">
+              Couverture <span class="font-normal text-gray-500">(facultatif)</span>
+            </label>
+            <input id="collection-cover" type="file" accept="image/jpeg,image/png,image/webp"
+              (change)="onCollectionCoverSelected($event)"
+              class="block w-full rounded-lg border border-gray-300 text-sm text-gray-700 file:mr-4 file:border-0 file:bg-indigo-50 file:px-4 file:py-3 file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100" />
+            <p class="mt-1 text-xs text-gray-500">JPEG, PNG ou WebP, jusqu’à 5 Mo.</p>
+            @if (coverPreviewUrl) {
+              <div class="mt-3 flex items-start gap-3">
+                <img [src]="coverPreviewUrl" alt="Aperçu de la couverture"
+                  class="aspect-[3/4] w-20 rounded-lg object-cover shadow-sm" />
+                <button type="button" (click)="clearCollectionCoverSelection()"
+                  class="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 focus:outline-none focus-visible:bg-gray-100">
+                  Retirer la couverture
+                </button>
+              </div>
+            }
+          </div>
+        }
+
         @if (createErrorMessage) {
           <div role="alert" class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
             {{ createErrorMessage }}
@@ -146,12 +280,12 @@
 
         <div class="flex justify-end gap-3">
           <button type="button" (click)="closeCreateDialog()" [disabled]="creating"
-            class="rounded-lg px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50">
+            class="rounded-lg px-4 py-2 font-semibold text-gray-700 hover:bg-gray-100 focus:outline-none focus-visible:bg-gray-100 disabled:opacity-50">
             Annuler
           </button>
           <button type="submit" [disabled]="creating"
-            class="rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
-            {{ creating ? 'Création...' : 'Créer' }}
+            class="rounded-lg bg-indigo-600 px-5 py-2 font-semibold text-white hover:bg-indigo-700 focus:outline-none focus-visible:bg-indigo-700 disabled:opacity-50">
+            {{ creating ? (editingCollectionId ? 'Enregistrement...' : 'Création...') : (editingCollectionId ? 'Enregistrer' : 'Créer') }}
           </button>
         </div>
       </form>
