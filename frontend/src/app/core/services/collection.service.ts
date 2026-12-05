@@ -10,6 +10,7 @@ export interface Collection {
   isPublic: boolean;
   shareToken: string | null;
   coverItemId: string | null;
+  coverMediaId: string | null;
   itemCount?: number | null;
   coverUrl?: string | null;
   createdAt: string;
@@ -35,6 +36,8 @@ export interface PublicCollection {
   description: string | null;
   type: string;
   coverItemId: string | null;
+  coverMediaId: string | null; 
+  coverUrl: string | null;       
 }
 
 export interface ShareResponse {
