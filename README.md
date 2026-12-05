@@ -70,7 +70,7 @@ Le projet est organisé autour de plusieurs services backend, avec un dossier d�
 - [x] Namespace `monitoring` sur Kubernetes : Prometheus (7/7 services UP), Grafana, Loki, Promtail
 - [x] Alertes Prometheus (ServiceDown, HighErrorRate, HighLatency, PodRestarts, HighMemory)
 - [x] Pipeline DevSecOps (`security.yml`) : Gitleaks, Trivy, Dependency-Check, SonarCloud ; scan OWASP ZAP
-- [ ] Validation finale des NetworkPolicy (`deploy/networkpolicies/`)
+- [x] NetworkPolicy validées (`deploy/networkpolicies/` : refus par défaut, règles par service, scénario S-5)
 
 ### Vérification CI/CD
 
@@ -87,9 +87,11 @@ Elle suit le principe suivant :
 
 Le déploiement est géré par `.github/workflows/deploy.yml` : validation des manifests (`kubeconform`), puis, sur `main`, déploiement sur un cluster kind avec images taguées par SHA, smoke tests et test de rollback.
 
-La sécurité est gérée par `.github/workflows/security.yml` (à chaque push et PR sur `main`, et chaque lundi) : détection de secrets (Gitleaks), scan du dépôt et des 8 images Docker (Trivy), CVE des dépendances Maven (OWASP Dependency-Check) et analyse statique avec couverture (SonarCloud).
+La sécurité est gérée par `.github/workflows/security.yml` (à chaque push et PR sur `main`, et chaque lundi) : détection de secrets (Gitleaks), scan du dépôt et des 8 images Docker (Trivy), CVE des dépendances Maven (OWASP Dependency-Check, sur `main`, le lundi et à la demande) et analyse statique avec couverture (SonarCloud).
 
-## Avancement de la Personne B (Rachida Amourak)
+Ces contrôles sont **bloquants** : un secret commité, une vulnérabilité CRITICAL ou HIGH déjà corrigeable (Trivy) ou un score CVSS ≥ 7 (Dependency-Check) fait échouer le job. Les exceptions (faux positifs, composants non utilisés, CVE sans correctif open source) sont documentées, justifiées et datées dans `.trivyignore` et `dependency-check-suppressions.xml` ; elles expirent le 2027-03-01, après quoi la CVE bloque de nouveau la CI.
+
+## Avancement de Rachida Amourak
 
 Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests Kubernetes (Kustomize, Ingress, HPA, sondes, volumes), CI/CD, tests de charge, interface collections/items.
 
@@ -109,7 +111,8 @@ Périmètre : `collection-service`, `item-service`, Docker / Compose, manifests 
 
 ### À faire (Évolutions futures / Limites)
 
-- [ ] Avec la Personne C : validation finale des NetworkPolicy (`deploy/networkpolicies/`) et déploiement du namespace `monitoring`.
+- [x] Avec Fatima Zohra : validation des NetworkPolicy (`deploy/networkpolicies/`, scénario S-5) et déploiement du namespace `monitoring`.
+- [ ] R-6 (image défectueuse et retour arrière) : preuve du scénario via `deploy.yml` (`rollout undo`) à joindre au rapport `docs/reports/resilience.md`.
 - [ ] Déploiement sur un vrai cluster de staging (hors périmètre du rendu académique, la CI tourne sur kind).
 
 ## Avancement de la Personne C (Fatima Zohra El Hamdani)
@@ -127,23 +130,33 @@ Périmètre : `gateway-service`, `insights-service`, DevSecOps (D4), supervision
 - [x] 5 alertes Prometheus : `ServiceDown`, `HighErrorRate`, `HighLatency`, `PodRestarts`, `HighMemory`
 - [x] Pipeline `security.yml` : Gitleaks (historique complet, `.gitleaks.toml`), Trivy (dépôt + 8 images, rapports SARIF), OWASP Dependency-Check (cache NVD, rapports HTML), SonarCloud
 - [x] Scan OWASP ZAP baseline de la gateway : 0 alerte (`docs/reports/zap/zap-gateway.html`)
+- [x] Contrôles de sécurité bloquants en CI : Gitleaks, Trivy (CRITICAL/HIGH corrigeables, dépôt + 8 images), Dependency-Check (CVSS ≥ 7), exceptions documentées et datées (`.trivyignore`, `dependency-check-suppressions.xml`)
+- [x] Correction des CVE : `apk upgrade` dans les 8 Dockerfiles, dépendances Java fixées dans `media-service`, migration de `gateway-service` vers Spring Boot 3.5.14 / Spring Cloud 2025.0
+- [x] NetworkPolicy complémentaires (`deploy/networkpolicies/05-collecta-apps.yaml`) : trafic interne, accès Prometheus et Ingress, PostgreSQL et MinIO réservés aux services concernés
 - [x] Scénarios joués sur Minikube (détail dans `docs/reports/resilience.md`) :
 
 | ID | Scénario | Résultat |
 | --- | --- | --- |
 | S-1 | API sans JWT, JWT falsifié, invalide, expiré | 401 dans tous les cas (200 avec un JWT valide) |
-| S-3 / R-5 | Rafale de requêtes sur la gateway | 429 au-delà du quota |
+| S-2 | Collection d'un autre utilisateur | 404 pour l'utilisateur B, liste de B vide |
+| S-3 | Rafale de requêtes sur la gateway | 20 × 401 puis 20 × 429 |
 | S-4 | Scan OWASP ZAP baseline | 0 alerte HIGH |
+| S-5 | NetworkPolicy | Pod extérieur bloqué, pod interne autorisé, PostgreSQL protégé |
+| S-6 | Trivy et Dependency-Check | Contrôles bloquants en CI, exceptions documentées |
 | R-1 | `kubectl delete pod` (insights-service) | Pod recréé en 1 s, Ready en 81 s (démarrage JVM sur Minikube) |
+| R-2 | `collection-service` à 0 réplique | `item-service` renvoie 503 (circuit breaker), lectures non concernées, reprise automatique (201) au retour du service |
+| R-3 | Latence de 2 s (Toxiproxy) | 503 borné (2,2 s puis < 0,2 s), lecture des items toujours en 200, pas de panne en cascade |
 | R-4 | Redémarrage de PostgreSQL | Ready en 12 s, services reconnectés sans redémarrage manuel |
+| R-5 | Pic de trafic sur la gateway | Rate limiting actif (429), aucun OOMKilled |
 
 ### À faire (Évolutions futures / Limites)
 
-- [ ] Avec la Personne B : validation des NetworkPolicy (`deploy/networkpolicies/`) et scénario S-5.
-- [ ] Rendre les contrôles de sécurité bloquants en CI (Trivy CRITICAL/HIGH corrigeables, CVSS ≥ 7).
-- [ ] Scénarios restants : S-2, S-6 (relevé des CRITICAL), R-2 (circuit breaker d'`item-service`), R-3 (Toxiproxy), R-6.
+- [ ] Faire valider par Rachida Amourak le correctif HTTP/1.1 de `item-service` (déjà dans `main`) et rendre configurable le timeout de lecture vers `collection-service` (2 s trop juste sur un poste chargé).
+- [ ] Rendre le login tolérant à une panne de `user-service` (appel synchrone depuis `auth-service`).
 - [ ] Alertmanager pour l'envoi des notifications, panneau de latence p95, en-têtes de sécurité (HSTS, CSP) sur la gateway.
 - [ ] R-1 : temps de reprise > 30 s à cause du démarrage de la JVM ; piste : 2 répliques minimum pour éviter toute coupure.
+- [ ] Migration Angular 18 vers 20 et Spring Boot 4 : les exceptions de sécurité correspondantes expirent le 2027-03-01.
+- [ ] `gateway-service` : renommer les clés `spring.cloud.gateway.*` en `spring.cloud.gateway.server.webflux.*` (aujourd'hui remappées automatiquement par Spring Cloud 2025.0).
 
 ## Limites connues
 
@@ -310,6 +323,7 @@ Les services contiennent généralement leur propre README et leur contrat OpenA
 - `deploy/README.md` (Kubernetes, CI/CD, rollback)
 - `k6/README.md` (tests de charge et résultats)
 - `docs/reports/resilience.md` (scénarios de sécurité et de résilience)
+- `.trivyignore` et `dependency-check-suppressions.xml` (exceptions de sécurité documentées)
 - `docs/reports/zap/zap-gateway.html` (rapport OWASP ZAP)
 
 

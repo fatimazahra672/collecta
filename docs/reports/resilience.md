@@ -14,12 +14,12 @@ Environnement : Minikube (4 CPU, 6 Go, Calico), namespace `collecta-dev`, accès
 | S-5 | NetworkPolicy | Pod extérieur bloqué, pod interne autorisé, PostgreSQL protégé | Validé |
 | S-6 | Trivy sur les images | Trivy bloquant en CI (CRITICAL/HIGH corrigeables) sur le dépôt et les 8 images ; exceptions documentées et datées dans `.trivyignore` | Validé |
 | R-1 | Suppression d'un pod | Recréé en 1 s, Ready en 81 s | Partiel (objectif < 30 s non atteint) |
-| R-2 | collection-service à 0 réplique | Circuit breaker présent dans item-service, non rejoué | À rejouer |
-| R-3 | Latence 2 s (Toxiproxy) | Non réalisé | Non réalisé |
+| R-2 | collection-service à 0 réplique | Création d'item : 503 propre « collection-service indisponible », circuit ouvert, puis 201 après le retour du service ; lectures et authentification non concernées | Validé (voir réserves) |
+| R-3 | Latence 2 s (Toxiproxy) | Avec 2 s de latence injectée : 503 borné (2,2 s puis < 0,2 s, circuit ouvert), lecture des items toujours 200, pas de panne en cascade | Validé |
 | R-4 | Redémarrage de PostgreSQL | Ready en 12 s, services reconnectés sans intervention | Validé |
 | R-5 | Pic de trafic sur la gateway | Rate limiting actif (429) ; aucun OOMKilled sur les 10 pods après les rafales | Validé |
-| R-6 | Image défectueuse et retour arrière | Couvert par la CD de la Personne B (`deploy.yml`, `rollout undo`) | Voir `deploy/README.md` |
-| D-1 à D-4 | Disponibilité sous charge | Couverts par la Personne B (k6, HPA) | Voir `k6/README.md` |
+| R-6 | Image défectueuse et retour arrière | Couvert par la CD de Rachida Amourak (`deploy.yml`, `rollout undo`) | Voir `deploy/README.md` |
+| D-1 à D-4 | Disponibilité sous charge | Couverts par Rachida Amourak (k6, HPA) | Voir `k6/README.md` |
 
 ## S-1 : authentification
 
@@ -70,7 +70,7 @@ Scan baseline de la gateway : 0 alerte High, Medium, Low ou Informational, 62 r�
 
 ## S-5 : NetworkPolicy
 
-Règles : `00-default-deny` (tout refusé par défaut), `01-allow-dns`, `02` à `04` (Personne B : collection, item, PostgreSQL) et `05-collecta-apps.yaml` (complément : trafic interne au namespace, accès Prometheus et Ingress, accès PostgreSQL pour auth, user, media et insights, MinIO réservé à media-service).
+Règles : `00-default-deny` (tout refusé par défaut), `01-allow-dns`, `02` à `04` (Rachida : collection, item, PostgreSQL) et `05-collecta-apps.yaml` (complément : trafic interne au namespace, accès Prometheus et Ingress, accès PostgreSQL pour auth, user, media et insights, MinIO réservé à media-service).
 
 | Test | Résultat |
 | --- | --- |
@@ -103,7 +103,6 @@ OWASP Dependency-Check (sur `main`, le lundi et à la demande) est aussi bloquan
 
 Corrigée par mise à jour : CVE-2026-47825 (Spring Cloud Gateway Server, version 4.3.5).
 
-
 ## R-1 : suppression d'un pod
 
 ```cmd
@@ -119,6 +118,54 @@ kubectl -n collecta-dev get pods -l app.kubernetes.io/name=insights-service -w
 | Objectif | < 30 s |
 
 Le ReplicaSet recrée le pod immédiatement, mais le démarrage de Spring Boot (JVM) sur Minikube dépasse l'objectif. Aucune donnée n'est perdue : l'état est dans PostgreSQL. Pistes : au moins 2 répliques pour éviter toute coupure, davantage de CPU pour le pod, démarrage JVM allégé.
+
+## R-2 : arrêt de collection-service
+
+`item-service` appelle `collection-service` uniquement pour **créer** ou **supprimer** des items (`assertOwned`, protégé par timeout, retry et circuit breaker Resilience4j). La lecture d'une liste d'items ne dépend pas de `collection-service` : elle reste en 200, ce qui correspond au comportement voulu (« lectures non concernées continuent »).
+
+```cmd
+kubectl -n collecta-dev scale deploy/collection-service --replicas=0
+curl -s -o NUL -w "%{http_code} en %{time_total}s\n" -X POST http://localhost:18085/api/v1/collections/<id>/items -H "Authorization: Bearer %TOKEN%" -H "Content-Type: application/json" -d "{\"title\":\"Test R-2 panne\"}"
+kubectl -n collecta-dev scale deploy/collection-service --replicas=1
+```
+
+| Étape | Mesure |
+| --- | --- |
+| État normal (service actif) | 201 en 19,8 s (premier appel à froid), puis 201 en 0,33 s |
+| Service à 0 réplique | 503 « collection-service indisponible », puis « (circuit ouvert) » : [valeurs des 4 appels à compléter depuis la capture] |
+| Service rétabli | 201 en 5,8 s (premier appel à froid), puis 201 en 0,17 s, 0,36 s et 0,45 s |
+
+Résultat : pas de plantage, pas de 500, erreur 503 explicite, reprise automatique sans redémarrer `item-service`. Le circuit se referme seul (état demi-ouvert après 10 s).
+
+Réserve : l'objectif « 503 en moins de 2 s » n'est tenu que lorsque le circuit est ouvert. Le premier appel après la coupure subit les timeouts (connexion 500 ms, lecture 2 s, un nouvel essai), et la machine de test est très chargée.
+
+### Défauts trouvés en préparant R-2
+
+1. **Configuration Kubernetes locale périmée** : le ConfigMap déployé ne contenait pas `COLLECTION_SERVICE_URL`. `item-service` appelait donc `localhost:8082` (valeur par défaut) et toute création d'item renvoyait 503. Le manifeste du dépôt (`deploy/base/kustomization.yaml`) est correct ; le cluster local n'avait pas été redéployé. Correction locale : `kubectl set env`. Enseignement : redéployer avec `kubectl apply -k` après chaque changement de ConfigMap.
+2. **Client HTTP** : `ResilienceConfig` utilisait un `HttpClient` JDK sans version fixée (tentative HTTP/2 en clair). Correctif : `.version(HttpClient.Version.HTTP_1_1)`, déjà dans `main` (PR #62), à faire relire par Rachida Amourak.
+3. **Timeout de lecture de 2 s trop juste** sur un poste chargé : `collection-service` répond parfois en 2 à 3 s après une période d'inactivité, ce qui ouvre le circuit à tort. Pour les tests locaux, le délai a été porté à 5 s (`COLLECTA_COLLECTIONSERVICE_READTIMEOUTMS`) ; il a été remis à 2 s pour R-3. Piste : prévoir plus de CPU ou un délai configurable par profil.
+4. **Couplage synchrone auth-service vers user-service** : la connexion crée le profil dans `user-service`. Avec `user-service` à 0 réplique, le login dure environ 35 s puis le gateway renvoie 504. Piste : appel asynchrone ou tolérant à la panne (circuit breaker) côté `auth-service`.
+
+## R-3 : latence de 2 s entre deux services (Toxiproxy)
+
+Toxiproxy (`deploy/resilience/toxiproxy.yaml`, manifeste de test hors kustomization de base) est placé entre `item-service` et `collection-service`. Il est accompagné de deux NetworkPolicy (entrée vers Toxiproxy depuis `item-service`, entrée vers `collection-service` depuis Toxiproxy).
+
+```cmd
+kubectl apply -f deploy\resilience\toxiproxy.yaml
+kubectl -n collecta-dev exec deploy/toxiproxy -- /toxiproxy-cli create -l 0.0.0.0:8666 -u collection-service:8082 collection
+kubectl -n collecta-dev set env deploy/item-service COLLECTION_SERVICE_URL=http://toxiproxy:8666
+kubectl -n collecta-dev exec deploy/toxiproxy -- /toxiproxy-cli toxic add -t latency -a latency=2000 collection
+```
+
+| Étape | Mesure |
+| --- | --- |
+| Référence (sans latence) | 503 en 22 s (premier appel à froid), puis 201 en 5,8 s et 201 en 0,23 s |
+| Latence de 2 s injectée, 4 créations d'items | 503 en 2,23 s, puis 503 en 0,09 s, 0,08 s et 0,15 s (circuit ouvert) |
+| Lecture des items pendant l'injection | 200 en 1,5 s |
+
+Résultat : le timeout de 2 s coupe l'appel (au lieu d'attendre indéfiniment), le circuit s'ouvre et les requêtes suivantes échouent immédiatement. Aucune panne en cascade : la lecture des items et les autres services continuent de répondre.
+
+Remise en état : suppression de la latence (`toxic remove`), `COLLECTION_SERVICE_URL` remis à `http://collection-service:8082`, suppression des ressources Toxiproxy (`kubectl delete -f deploy\resilience\toxiproxy.yaml`).
 
 ## R-4 : redémarrage de PostgreSQL
 
@@ -153,10 +200,14 @@ Résultat : les 10 pods sont `1/1 Running`, et aucun conteneur n'a le motif `OOM
 
 Le disque de la machine de test (C:) s'est rempli à 100 % à cause du disque virtuel de Docker (53 Go). Conséquences observées : API Kubernetes instable, démarrages de pods en échec (sondes de démarrage, `CrashLoopBackOff`), HPA créant des répliques supplémentaires. Corrections : purge Docker, compactage du disque virtuel, recréation du cluster, suppression des HPA pendant la phase de test. Enseignement : prévoir au moins 10 Go libres et exécuter `docker builder prune` après les constructions d'images.
 
+## Saturation du poste de test
+
+Un second cluster Kubernetes (`kind`, utilisé pour un autre TP) tournait en parallèle de Minikube et consommait environ 320 % de CPU et 2 Go de RAM. Conséquences : démarrages Java de 143 s (`item-service`) et 243 s (`collection-service`), pods tués par les sondes de démarrage (codes 137 et 143, aucun `OOMKilled`), `TLS handshake timeout` sur l'API, 504 sur le gateway. L'objectif du cahier des charges « prêt en moins de 60 s » n'est pas tenu sur cette machine. Corrections : arrêt de l'autre cluster, démarrage des services un par un, fenêtre de la sonde de démarrage élargie (`failureThreshold` 90, réglage local).
+
 ## Limites et actions restantes
 
-- R-2 (collection-service à 0 réplique) : à rejouer.
-- R-3 (latence avec Toxiproxy) : non réalisé.
+- R-2 : compléter les mesures du test de panne depuis la capture ; faire valider le correctif HTTP/1.1 (déjà dans `main`) par Rachida Amourak.
+- Rendre le timeout de lecture vers `collection-service` configurable par profil et rendre le login tolérant à une panne de `user-service`.
 - Quality gate SonarCloud non bloquant.
 - Alertmanager, panneau de latence p95, en-têtes de sécurité (HSTS, CSP) sur la gateway.
 - Migration Angular 18 vers 20 et Spring Boot 4 (échéance des exceptions `.trivyignore` : 2027-03-01).
