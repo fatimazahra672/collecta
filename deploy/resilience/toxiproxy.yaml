@@ -1,0 +1,90 @@
+# Scenario R-3 : injection de latence entre item-service et collection-service.
+# Manifeste de test, NON inclus dans la kustomization de base.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: toxiproxy
+  namespace: collecta-dev
+  labels:
+    app.kubernetes.io/name: toxiproxy
+    app.kubernetes.io/part-of: collecta
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: toxiproxy
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: toxiproxy
+        app.kubernetes.io/part-of: collecta
+    spec:
+      containers:
+        - name: toxiproxy
+          image: ghcr.io/shopify/toxiproxy:2.9.0
+          args: ["-host=0.0.0.0"]
+          ports:
+            - containerPort: 8474
+            - containerPort: 8666
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: toxiproxy
+  namespace: collecta-dev
+spec:
+  selector:
+    app.kubernetes.io/name: toxiproxy
+  ports:
+    - name: proxy
+      port: 8666
+      targetPort: 8666
+    - name: api
+      port: 8474
+      targetPort: 8474
+---
+# toxiproxy peut recevoir item-service
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: toxiproxy-ingress
+  namespace: collecta-dev
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: toxiproxy
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: item-service
+      ports:
+        - port: 8666
+          protocol: TCP
+---
+# collection-service accepte aussi toxiproxy (en plus d'item-service)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: collection-service-from-toxiproxy
+  namespace: collecta-dev
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: collection-service
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: toxiproxy
+      ports:
+        - port: 8082
+          protocol: TCP
