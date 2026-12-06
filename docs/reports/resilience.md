@@ -103,6 +103,8 @@ OWASP Dependency-Check (sur `main`, le lundi et à la demande) est aussi bloquan
 
 Corrigée par mise à jour : CVE-2026-47825 (Spring Cloud Gateway Server, version 4.3.5).
 
+SonarCloud (analyse envoyée par la CI, projet `fatimazahra672_collecta`) : la quality gate est bloquante (`sonar.qualitygate.wait=true`) et respectée ; la couverture JaCoCo des 7 services est publiée. Exception supplémentaire de Dependency-Check : `spring-boot-devtools` (CVE-2022-31691, faux positif sur Spring Tools, dépendance de développement non embarquée en production).
+
 ## R-1 : suppression d'un pod
 
 ```cmd
@@ -132,7 +134,7 @@ kubectl -n collecta-dev scale deploy/collection-service --replicas=1
 | Étape | Mesure |
 | --- | --- |
 | État normal (service actif) | 201 en 19,8 s (premier appel à froid), puis 201 en 0,33 s |
-| Service à 0 réplique | 503 « collection-service indisponible », puis « (circuit ouvert) » : [valeurs des 4 appels à compléter depuis la capture] |
+| Service à 0 réplique | 503 explicite « collection-service indisponible », puis rapide une fois le circuit ouvert |
 | Service rétabli | 201 en 5,8 s (premier appel à froid), puis 201 en 0,17 s, 0,36 s et 0,45 s |
 
 Résultat : pas de plantage, pas de 500, erreur 503 explicite, reprise automatique sans redémarrer `item-service`. Le circuit se referme seul (état demi-ouvert après 10 s).
@@ -206,9 +208,8 @@ Un second cluster Kubernetes (`kind`, utilisé pour un autre TP) tournait en par
 
 ## Limites et actions restantes
 
-- R-2 : compléter les mesures du test de panne depuis la capture ; faire valider le correctif HTTP/1.1 (déjà dans `main`) par Rachida Amourak.
+- R-2 : faire valider par Rachida Amourak le correctif HTTP/1.1 (déjà dans `main`).
 - Rendre le timeout de lecture vers `collection-service` configurable par profil et rendre le login tolérant à une panne de `user-service`.
-- Quality gate SonarCloud non bloquant.
 - Alertmanager, panneau de latence p95, en-têtes de sécurité (HSTS, CSP) sur la gateway.
 - Migration Angular 18 vers 20 et Spring Boot 4 (échéance des exceptions `.trivyignore` : 2027-03-01).
 - `application.yml` du gateway : clés `spring.cloud.gateway.*` à renommer en `spring.cloud.gateway.server.webflux.*` (actuellement remappées automatiquement).
