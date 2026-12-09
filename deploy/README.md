@@ -1,149 +1,128 @@
-# Déploiement Kubernetes (Kustomize)
+# Déployer Collecta sur Kubernetes
 
-Manifests de déploiement de Collecta : `base/` (commun) + `overlays/` (dev, staging, ci). Cible : Minikube pour le développement, kind pour la CI.
+Les manifests utilisent Kustomize : `base/` contient les ressources communes et `overlays/` les variantes d'environnement. Le déploiement local vise Minikube; le workflow CI utilise kind.
+
+## Prérequis
+
+- Docker, `kubectl`, Kustomize (inclus dans `kubectl`) et Minikube.
+- Pour le script automatisé : environnement shell POSIX (`sh`), `make` en option.
+- Au moins 4 CPU et environ 6 Go de mémoire disponibles pour Minikube.
+
+## Overlays
+
+| Overlay | Namespace | Usage |
+| --- | --- | --- |
+| `dev` | `collecta-dev` | Développement local; images `:dev`, ressources et secrets de démonstration |
+| `staging` | `collecta-staging` | Modèle d'environnement de staging; les valeurs `CHANGE_ME_*` doivent être remplacées avant application |
+| `ci` | `collecta-dev` | Profil allégé utilisé par le workflow kind |
+
+Les mots de passe des overlays `dev` et `ci` sont factices et réservés aux clusters locaux/éphémères. Les secrets Kubernetes encodés en base64 ne sont pas un coffre-fort. Ne déployez pas les overlays fournis en production; utilisez un gestionnaire de secrets et une configuration sécurisée adaptée à l'environnement.
+
+## Minikube
+
+### 1. Démarrer Minikube et activer les addons
+
+Le script de déploiement démarre Minikube s'il est arrêté, mais le namespace et le Secret doivent exister avant l'application des manifests. Démarrez d'abord le cluster :
+
+```powershell
+minikube start --cpus=4 --memory=6144 --cni=calico
+minikube addons enable ingress
+minikube addons enable metrics-server
+```
+
+### 2. Créer les clés JWT et le Secret Kubernetes
+
+`auth-service` exige un Secret `auth-keys` contenant une paire RSA, générée localement et jamais commise :
+
+```powershell
+New-Item -ItemType Directory -Force .jwt-keys | Out-Null
+openssl genpkey -algorithm RSA -out .jwt-keys/private.pem -pkeyopt rsa_keygen_bits:2048
+openssl rsa -pubout -in .jwt-keys/private.pem -out .jwt-keys/public.pem
+kubectl create namespace collecta-dev
+kubectl -n collecta-dev create secret generic auth-keys --from-file=private.pem=.jwt-keys/private.pem --from-file=public.pem=.jwt-keys/public.pem
+```
+
+Cette étape est à effectuer une seule fois par namespace/cluster. Pour un namespace déjà créé, ne relancez pas `kubectl create namespace`; recréez le Secret avec une procédure de rotation adaptée.
+
+### 3. Construire et déployer
+
+Le script `k8s-up.sh` démarre Minikube si besoin, active Ingress et metrics-server, construit/charge les images puis applique l'overlay :
+
+```powershell
+sh deploy/scripts/k8s-up.sh dev
+kubectl -n collecta-dev get pods
+```
+
+Pour appliquer explicitement les manifests (les images `collecta/*:dev` doivent déjà être accessibles au cluster) :
+
+```powershell
+kubectl apply -k deploy/overlays/dev
+kubectl -n collecta-dev get deployments,services
+```
+
+Le rendu sans application :
+
+```powershell
+kubectl kustomize deploy/overlays/dev
+```
+
+`make k8s-up` et `make k8s-render` sont également disponibles si `make` est installé.
+
+## Accéder à l'application via Ingress
+
+L'Ingress attend l'hôte `collecta.local`. Ouvrez un tunnel vers le contrôleur :
+
+```powershell
+kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80
+```
+
+Depuis un autre terminal, validez l'API en fournissant l'hôte attendu :
+
+```powershell
+curl.exe -i -H "Host: collecta.local" http://localhost:8080/api/v1/collections
+```
+
+Sans JWT, une réponse `401` est attendue. Pour l'accès navigateur, ajoutez `127.0.0.1 collecta.local` au fichier hosts de la machine, puis ouvrez <http://collecta.local:8080>. Le frontend livré par cet overlay utilise actuellement une URL API locale; si le navigateur n'atteint pas la gateway par `localhost:8085`, ouvrez aussi un port-forward :
+
+```powershell
+kubectl -n collecta-dev port-forward svc/gateway-service 8085:8085
+```
+
+## Monitoring Kubernetes
+
+Depuis la racine du dépôt :
+
+```powershell
+kubectl apply -k deploy/monitoring
+kubectl -n monitoring get pods
+```
+
+Voir [monitoring/README.md](../monitoring/README.md) pour Prometheus, Grafana et les dashboards.
+
+## Mise à jour et rollback
+
+```powershell
+kubectl -n collecta-dev rollout status deployment/item-service
+kubectl -n collecta-dev rollout restart deployment/item-service
+kubectl -n collecta-dev rollout undo deployment/item-service
+```
+
+Pour reconstruire explicitement les images locales, utilisez `REBUILD=all sh deploy/scripts/k8s-up.sh dev` depuis un shell POSIX.
+
+## CI/CD
+
+Le workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) valide les overlays et déploie sur un cluster kind éphémère. Le déploiement utilise des tags dérivés du commit, vérifie l'état de l'application et inclut un test de rollback. Ce pipeline ne constitue pas un déploiement sur un cluster de production.
 
 ## Structure
 
 ```text
 deploy/
-├── base/                 # manifests communs
-│   ├── postgres.yaml     # StatefulSet PostgreSQL 16 (PVC), max_connections=200
-│   ├── minio.yaml        # StatefulSet MinIO
-│   ├── auth-service.yaml, user-service.yaml, collection-service.yaml,
-│   │   item-service.yaml, media-service.yaml, insights-service.yaml,
-│   │   gateway-service.yaml, frontend.yaml
-│   ├── ingress.yaml      # collecta.local : / → frontend, /api et /.well-known → gateway
-│   ├── init-databases.sh # crée les rôles et bases au 1er démarrage du volume
-│   └── kustomization.yaml
+├── base/              # ressources communes des services et dépendances
+├── monitoring/        # stack d'observabilité sur Kubernetes
+├── networkpolicies/   # règles réseau inter-pods
 ├── overlays/
-│   ├── dev/              # namespace collecta-dev
-│   ├── staging/          # namespace collecta-staging
-│   └── ci/               # dev allégé (requests CPU 50m) pour le runner GitHub de 2 CPU
-└── scripts/
-    ├── k8s-up.sh         # démarre Minikube, construit les images, applique l'overlay
-    └── deploy.sh         # déploiement CI : images taguées SHA + rollback automatique
+│   ├── ci/
+│   ├── dev/
+│   └── staging/
+└── scripts/           # déploiement Minikube et CI
 ```
-
-## Services et ports
-
-| Composant | Port | Remarque |
-| --- | --- | --- |
-| auth-service | 8080 | émet les JWT (RS256), expose le JWKS |
-| user-service | 8081 | |
-| collection-service | 8082 | HPA + PDB |
-| item-service | 8083 | HPA + PDB |
-| insights-service | 8084 | |
-| gateway-service | 8085 | point d'entrée de l'API, HPA + PDB |
-| media-service | 8088 | |
-| frontend | 80 | nginx |
-| MinIO | 9000 / 9001 | |
-| PostgreSQL | 5432 | un StatefulSet, une base par service |
-
-Tous les Deployments ont des sondes startup / readiness / liveness (`/actuator/health/*`), `RollingUpdate` (`maxUnavailable: 0`, `maxSurge: 1`), `runAsNonRoot` (10001), système de fichiers en lecture seule (+ `emptyDir` sur `/tmp`) et un initContainer qui attend PostgreSQL. L'**HPA** (CPU 70 %, 1 à 3 pods) et le **PDB** ne sont définis que pour `collection-service`, `item-service` et `gateway-service`.
-
-## Prérequis : Secret des clés JWT
-
-`auth-service` lit ses clés RSA depuis un Secret `auth-keys` monté dans `/etc/collecta/keys` (variables `JWT_PRIVATE_KEY_LOCATION` et `JWT_PUBLIC_KEY_LOCATION`). Les clés ne sont **jamais** dans le dépôt ni dans l'image. À créer une fois par cluster, **après** le namespace :
-
-```bash
-kubectl create namespace collecta-dev
-kubectl -n collecta-dev create secret generic auth-keys \
-  --from-file=private.pem=$HOME/collecta-dev-keys/private.pem \
-  --from-file=public.pem=$HOME/collecta-dev-keys/public.pem
-```
-
-Sans ce Secret, `auth-service` reste en `ContainerCreating` / `CrashLoopBackOff` et tous les services qui valident les JWT échouent.
-
-## Démarrage (Minikube)
-
-```bash
-make k8s-up                     # ou : sh deploy/scripts/k8s-up.sh dev
-kubectl -n collecta-dev get pods
-```
-
-Le script démarre Minikube (`--cpus=4 --memory=6144 --cni=calico`), active `ingress` et `metrics-server`, construit les images une par une dans Minikube (`REBUILD=1` pour forcer la reconstruction) puis applique `deploy/overlays/dev`.
-
-Le frontend appelle `http://localhost:8085/api/v1` : il faut donc ouvrir trois port-forwards.
-
-```bash
-kubectl -n collecta-dev port-forward svc/gateway-service 8085:8085
-kubectl -n collecta-dev port-forward svc/frontend 4200:80
-kubectl -n collecta-dev port-forward svc/minio 9000:9000
-```
-
-Accès par l'Ingress :
-
-```bash
-kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80
-curl -i -H "Host: collecta.local" http://localhost:8080/api/v1/collections   # 401 sans token
-```
-
-## Mise à jour et retour arrière
-
-```bash
-kubectl -n collecta-dev rollout restart deployment/item-service
-kubectl -n collecta-dev rollout status  deployment/item-service
-kubectl -n collecta-dev rollout undo    deployment/item-service
-```
-
-Si les images ont changé mais que les pods gardent l'ancienne version : `REBUILD=1 sh deploy/scripts/k8s-up.sh dev` puis `rollout restart`.
-
-## CI/CD et rollback automatique
-
-Le workflow `.github/workflows/deploy.yml` comporte deux jobs :
-
-1. **manifests** : `kubectl kustomize` + `kubeconform` sur `dev`, `staging` et `ci` (à chaque PR).
-2. **deploy-kind** (push sur `main`) : construit les 8 images taguées avec le SHA du commit, crée un cluster kind, charge les images, crée le namespace et le Secret `auth-keys` (clés générées à la volée), exécute `deploy.sh ci $TAG`, puis un smoke test (readiness 200, `GET /api/v1/collections` sans token → 401) et un test de rollback avec un tag inexistant.
-
-`deploy/scripts/deploy.sh <overlay> <tag> [timeout]` applique l'overlay avec le tag demandé, attend `rollout status` et, en cas d'échec, annule (`rollout undo`) uniquement les Deployments dont la révision a changé. La variable `NAMESPACE` permet de surcharger le namespace. L'overlay `ci` réduit les requests CPU à 50 m car le runner n'a que 2 CPU.
-
-## Tests de charge
-
-Les tests k6 (profils smoke / load / hpa / stress) et leurs résultats sont décrits dans [`k6/README.md`](../k6/README.md).
-
-## Pour les autres personnes
-
-- **Ajouter un service** : copier un manifest de `base/` (Deployment + Service), l'ajouter à `base/kustomization.yaml`, ajouter la base dans `init-databases.sh` et, si besoin, une route dans l'Ingress.
-- **Bases de données** : `init-databases.sh` ne s'exécute qu'à la première création du volume. Sur Minikube le volume hostpath est réutilisé : si un rôle ou une base manque, les créer à la main avec `psql` (ou `minikube delete` pour repartir de zéro).
-- **Mots de passe** : ceux des overlays sont des exemples de développement ; ne jamais y mettre de secret réel.
-- **Monitoring / NetworkPolicies** : voir les sections correspondantes ajoutées par la Personne C (`deploy/monitoring/`, `deploy/networkpolicies/`).
-
-## Tests de validation (Minikube, namespace collecta-dev)
-
-### Rolling update sans coupure
-
-```bash
-kubectl -n collecta-dev rollout restart deployment/item-service
-kubectl -n collecta-dev rollout status  deployment/item-service
-```
-
-Pendant le rolling update, une boucle de requêtes sur l'API ne reçoit aucune erreur (`maxUnavailable: 0`).
-
-### Image cassée puis rollback
-
-```bash
-kubectl -n collecta-dev set image deployment/item-service item-service=collecta/item-service:inexistante
-kubectl -n collecta-dev rollout status deployment/item-service --timeout=60s   # échec
-kubectl -n collecta-dev rollout undo deployment/item-service
-```
-
-Les anciens pods restent en service pendant l'échec, puis la version précédente est restaurée.
-
-### HPA sous charge
-
-```bash
-kubectl -n collecta-dev get hpa -w
-docker run --rm -e BASE_URL=http://host.docker.internal:8085 grafana/k6 run - < k6/load-test.js
-```
-
-Sous charge, `gateway-service`, `collection-service` et `item-service` passent de 1 à 2 pods puis redescendent à 1 après environ 5 minutes.
-
-## Plan de repli Docker Compose
-
-Si Minikube ou Kubernetes n'est pas disponible (par exemple sur une machine sans Docker Desktop, ou en cas de problème d'infrastructure), l'application peut être lancée entièrement via Docker Compose. C'est le "plan B" prévu dans le cahier des charges.
-
-**Prérequis** : les clés JWT doivent être générées dans un dossier local (`.jwt-keys/`), ignoré par Git.
-
-**Démarrage complet de la stack :**
-```bash
-docker compose --profile app up -d --build

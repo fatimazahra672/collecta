@@ -31,7 +31,15 @@ yarn-error.log*
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 secrets/
+.jwt-keys/
+**/src/main/resources/keys/
+**/src/test/resources/keys/
+**/application-local.yml
 
 # ============ TERRAFORM ============
 **/.terraform/*

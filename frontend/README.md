@@ -1,27 +1,54 @@
-# CollectaFrontend
+# Collecta — Frontend
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 18.2.21.
+Application web Angular 18 pour gérer les collections, leurs éléments, le profil utilisateur, les statistiques et les imports CSV. Les routes privées sont protégées côté client et les requêtes vers les API passent par la gateway Collecta.
 
-## Development server
+## Prérequis
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+- Node.js compatible avec Angular 18 (Node.js 18.19+ ou 20.11+ recommandé).
+- npm, installé avec Node.js.
+- Les services backend nécessaires pour les fonctions connectées; l'API gateway écoute sur `http://localhost:8085` dans Docker Compose.
 
-## Code scaffolding
+## Installation et lancement
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+Depuis `frontend/` :
+
+```powershell
+npm ci
+npm start
+```
+
+Le serveur de développement Angular est disponible sur <http://localhost:4200>. Le script `start` lance Angular CLI avec la configuration du workspace. Le frontend cible actuellement la gateway à l'adresse locale configurée dans le code; adaptez cette configuration pour un autre environnement.
 
 ## Build
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+```powershell
+npm run build
+```
 
-## Running unit tests
+Le build de production est écrit dans `dist/`.
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+## Structure
 
-## Running end-to-end tests
+```text
+src/
+├── app/
+│   ├── core/       # guards, interceptors et services partagés
+│   ├── features/   # authentification, collections, profil, stats, imports
+│   └── shared/     # composants réutilisables et shell de navigation
+├── assets/         # ressources statiques, si présentes
+├── index.html
+├── main.ts
+└── styles.css
+public/             # fichiers servis tels quels
+```
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+Les routes et fonctionnalités sont définies dans `src/app/`. Les services Angular du dossier `core/` et des features encapsulent les appels API.
 
-## Further help
+## Conteneurisation
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Le [`Dockerfile`](Dockerfile) et la configuration Nginx [`nginx.conf`](nginx.conf) construisent et servent l'application. Depuis la racine du dépôt, lancez la stack avec `docker compose --profile app up -d --build` après avoir créé les clés JWT décrites dans le [README racine](../README.md).
+
+## Références
+
+- [README racine](../README.md)
+- [Angular CLI](https://angular.dev/tools/cli)
