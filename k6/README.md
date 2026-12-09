@@ -60,7 +60,7 @@ réelle, à citer dans le rapport, mais elle ne doit pas masquer le comportement
 ## Résultats — 28/11/2026 (profil `load`, 10 utilisateurs, 3 min)
 
 Environnement : minikube sur un PC Windows (Docker Desktop), k6 lancé dans Docker sur la même machine, accès via
-`kubectl port-forward` sur le gateway. Version déployée : commit `<SHA à compléter : git rev-parse --short HEAD>`.
+`kubectl port-forward` sur le gateway. Le SHA précis de l'image déployée n'a pas été conservé avec ces résultats; ce relevé historique n'est donc pas rattaché à une révision reproductible.
 
 | Mesure | Résultat | Seuil |
 |---|---|---|

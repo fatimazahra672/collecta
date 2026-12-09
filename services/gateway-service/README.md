@@ -1,67 +1,34 @@
 # Gateway Service
 
-Point d'entrée unique de la plateforme **Collecta**. Ce service est responsable du routage des requêtes vers les autres microservices, de la validation des tokens JWT et de la limitation de débit (rate limiting).
+Point d'entrée HTTP du backend Collecta. La gateway route les requêtes vers les six autres services, valide les JWT avec le JWKS d'auth-service et applique un rate limit configuré.
 
-## Stack technique
+| Propriété | Valeur |
+| --- | --- |
+| Port | `8085` |
+| Base de données | Aucune |
+| Configuration | `JWKS_URI`, `AUTH_SERVICE_URL`, `USER_SERVICE_URL`, `COLLECTION_SERVICE_URL`, `ITEM_SERVICE_URL`, `MEDIA_SERVICE_URL`, `INSIGHTS_SERVICE_URL` |
+| OpenAPI | [`openapi.yaml`](openapi.yaml) |
 
-- **Java 21**
-- **Spring Boot 3.3.5**
-- **Spring Cloud Gateway** (WebFlux)
-- **Spring Security** (pour la validation JWT future)
-- **Spring Boot Actuator** (pour les métriques Prometheus)
+## Routes exposées
 
-## Architecture et rôle
+| Chemin | Service cible |
+| --- | --- |
+| `/api/v1/auth/**`, `/.well-known/jwks.json` | Auth |
+| `/api/v1/users/**` | User |
+| `/api/v1/media/**`, `/api/v1/public/media/**` | Media |
+| `/api/v1/collections/**`, `/api/v1/public/collections/**` | Collection / Item |
+| `/api/v1/items/**`, `/api/v1/tags/**` | Item |
+| `/api/v1/stats/**`, `/api/v1/imports/**` | Insights |
 
-La Gateway est le seul point d'exposition externe de l'application. Elle reçoit toutes les requêtes du frontend et les redirige vers le microservice approprié en interne. Elle ne possède pas de base de données.
+Les routes publiques nécessaires (auth, JWKS et partages publics) ne demandent pas de JWT. Les routes privées sont authentifiées; la gateway transmet l'identité aux services qui en ont besoin.
 
-Routes configurées actuellement :
+## Développement et tests
 
-| Chemin | Service cible | Port |
-|---|---|------|
-| `/api/v1/auth/**` | `auth-service` | 8080 |
-| `/.well-known/jwks.json` | `auth-service` | 8080 |
-| `/api/v1/stats/**` | `insights-service` | 8084 |
-| `/api/v1/imports/**` | `insights-service` | 8084 |
+Le [Compose racine](../../README.md#démarrage-rapide) démarre la gateway avec les services cibles. Pour les tests isolés, depuis ce dossier :
 
-## Configuration
-
-La configuration des routes se trouve dans le fichier :
-
-`src/main/resources/application.yml`
-
-## Prérequis
-
-- Java 21 installé
-- Maven (ou utiliser le wrapper `mvnw` inclus)
-- Les autres microservices (`auth-service`, `insights-service`) doivent être démarrés sur leurs ports respectifs pour que le routage fonctionne.
-
-## Démarrage local
-
-Pour lancer le service sur le port **8083** :
-
-```bash
-# Sous Windows (PowerShell ou CMD)
-.\mvnw.cmd spring-boot:run
-
-# Sous macOS / Linux
-./mvnw spring-boot:run
+```powershell
+.\mvnw.cmd test
+.\mvnw.cmd verify
 ```
 
-## Tests et vérifications
-
-Une fois le service démarré, vérifiez que les routes sont correctement chargées via l'endpoint Actuator :
-
-```
-GET http://localhost:8083/actuator/gateway/routes
-```
-
-## Observabilité
-
-Le service expose les endpoints Actuator suivants pour la supervision :
-
-- `/actuator/health` : état de santé de la Gateway.
-- `/actuator/prometheus` : métriques pour Prometheus (configuré dans le dossier `monitoring/`).
-
-## CI/CD
-
-Ce service est testé et construit automatiquement par **GitHub Actions** lors des pull requests vers `main`.
+Pour un lancement local (`.\mvnw.cmd spring-boot:run`), configurez les URLs des services et le JWKS. Santé et métriques : `/actuator/health` et `/actuator/prometheus`; les routes Actuator peuvent être inspectées sur `/actuator/gateway/routes` selon la configuration locale.

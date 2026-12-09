@@ -1,48 +1,36 @@
 # Collection Service
 
-CRUD des collections, controle de propriete et partage public (`share_token`).
+Service CRUD des collections, contrôle de propriété à partir du sujet JWT et partage public par lien révocable.
 
-| Element | Valeur |
+| Propriété | Valeur |
 | --- | --- |
-| Port | 8082 |
+| Port | `8082` |
 | Base | `collections_db` (PostgreSQL, migrations Flyway) |
-| Securite | Resource Server : JWT RS256 valides avec le JWKS d'auth-service (`JWKS_URI`) |
-| Java / Spring Boot | 21 / 4.0.9 |
+| Configuration | `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWKS_URI` |
+| OpenAPI | [`openapi.yaml`](openapi.yaml) |
 
+## Endpoints
 
-## Configuration de la base (developpement local)
+| Méthode | Endpoint | Description |
+| --- | --- | --- |
+| `GET` | `/api/v1/collections` | Lister les collections de l'utilisateur |
+| `POST` | `/api/v1/collections` | Créer une collection |
+| `GET`, `PUT`, `DELETE` | `/api/v1/collections/{id}` | Lire, modifier ou supprimer |
+| `GET` | `/api/v1/collections/count` | Compter les collections |
+| `POST`, `DELETE` | `/api/v1/collections/{id}/share` | Créer/régénérer ou révoquer un lien public |
+| `GET` | `/api/v1/public/collections/{shareToken}` | Consulter une collection partagée |
+| `GET` | `/actuator/health` | Santé du service |
+| `GET` | `/actuator/prometheus` | Métriques |
 
-`application.yml` lit `DB_URL`, `DB_USER`, `DB_PASSWORD` (valeurs par defaut : PostgreSQL `localhost:5433`, utilisateur `collecta`).
-Pour utiliser un autre PostgreSQL, creez un fichier **`src/main/resources/application-local.yml`** (ignore par Git, ne jamais le commiter) :
+Les ressources d'un autre propriétaire ne sont pas divulguées et sont traitées comme introuvables. Le partage public n'expose pas les données privées.
 
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/collections_db
-    username: votre_utilisateur
-    password: votre_mot_de_passe
+## Développement et tests
+
+La stack complète est décrite dans le [README racine](../../README.md#démarrage-rapide). Les tests unitaires et d'intégration se lancent depuis ce dossier :
+
+```powershell
+.\mvnw.cmd test
+.\mvnw.cmd verify
 ```
 
-puis lancez avec le profil `local` :
-
-```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
-```
-
-## Lancer en local
-```bash
-cd services/collection-service
-./mvnw spring-boot:run -Dspring-boot.run.profiles=local
-```
-Verification : `http://localhost:8082/actuator/health` doit renvoyer `{"status":"UP"}`.
-
-## Tests
-```bash
-./mvnw test      # tests unitaires (sans Docker)
-./mvnw verify    # + tests d'integration Testcontainers (Docker requis) + couverture JaCoCo >= 70 %
-```
-
-## Regles importantes
-- `owner_id` = `sub` du JWT. Une collection d'un autre utilisateur renvoie **404**.
-- `POST /collections/{id}/share` genere un token de 256 bits (`SecureRandom`) ; le rappeler revoque l'ancien lien. `DELETE` coupe le partage.
-- `GET /api/v1/public/collections/{token}` : sans JWT, sans donnee privee.
+`verify` peut nécessiter Docker pour Testcontainers. Pour exécuter directement avec `.\mvnw.cmd spring-boot:run`, configurez PostgreSQL et `JWKS_URI`; les valeurs Compose ne sont que des valeurs locales de démonstration.
