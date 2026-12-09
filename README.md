@@ -3,7 +3,6 @@
 **Organisez vos collections, du premier objet au partage public.** Collecta est une application cloud-native de gestion de collections personnelles, construite autour de sept microservices et d'une chaîne DevOps complète.
 
 [![CI](https://github.com/fatimazahra672/collecta/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fatimazahra672/collecta/actions/workflows/ci.yml)
-[![Licence MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5%20to%204.x-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Angular 18](https://img.shields.io/badge/Angular-18-red.svg)](https://angular.dev/)
@@ -45,7 +44,17 @@ flowchart LR
   PROMTAIL[Promtail] --> LOKI
 ```
 
-Le navigateur accède aux API via la gateway. Chaque service métier possède sa propre base PostgreSQL; le service média stocke les fichiers dans MinIO. Prometheus collecte les métriques applicatives, tandis que Promtail envoie les logs à Loki et Grafana fournit les tableaux de bord.
+Le navigateur accède aux API via la gateway. Les données métier sont réparties entre les bases PostgreSQL; les images et vignettes sont stockées dans MinIO. Prometheus collecte les métriques applicatives, tandis que Promtail envoie les logs à Loki et Grafana fournit les tableaux de bord.
+
+| Service | Port | Responsabilité | Base / stockage |
+| --- | ---: | --- | --- |
+| `gateway-service` | 8085 | Routage, validation JWT, CORS, rate limiting | — |
+| `auth-service` | 8080 | Inscription, connexion, tokens, JWKS | `auth_db` |
+| `user-service` | 8081 | Profils utilisateurs | `users_db` |
+| `media-service` | 8088 | Upload d'images, vignettes, URLs présignées | `media_db`, MinIO |
+| `collection-service` | 8082 | Collections, partage public | `collections_db` |
+| `item-service` | 8083 | Éléments, tags, recherche | `items_db` |
+| `insights-service` | 8084 | Statistiques, import CSV | `insights_db` |
 
 ## Stack technique
 
@@ -83,7 +92,6 @@ Le navigateur accède aux API via la gateway. Chaque service métier possède sa
 Dans PowerShell, depuis la racine du dépôt, préparez les clés de développement :
 
 ```powershell
-Copy-Item .env.example .env
 New-Item -ItemType Directory -Force .jwt-keys | Out-Null
 openssl genpkey -algorithm RSA -out .jwt-keys/private.pem -pkeyopt rsa_keygen_bits:2048
 openssl rsa -pubout -in .jwt-keys/private.pem -out .jwt-keys/public.pem
@@ -158,18 +166,8 @@ Collecta montre comment assembler des composants d'une application réelle en un
 - [Scénarios de résilience](docs/reports/resilience.md)
 - Services : [auth](services/auth-service/README.md), [user](services/user-service/README.md), [media](services/media-service/README.md), [collection](services/collection-service/README.md), [item](services/item-service/README.md), [gateway](services/gateway-service/README.md), [insights](services/insights-service/README.md).
 
-## Contribution et sécurité
-
-Consultez [CONTRIBUTING.md](CONTRIBUTING.md) avant de proposer un changement. Pour signaler une vulnérabilité, suivez [SECURITY.md](SECURITY.md); ne publiez pas de détails exploitables dans une issue publique.
-
 ## Équipe
 
 - El Hamdani Fatima Zohra — [GitHub](https://github.com/fatimazahra672)
 - Aya Bouibauan
 - Rachida Amourak
-
-Les liens sociaux individuels des autres membres et les liens vers d'éventuels articles LinkedIn n'ont pas été fournis; ils ne sont donc pas devinés ni ajoutés.
-
-## Licence
-
-Distribué sous licence [MIT](LICENSE).
