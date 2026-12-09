@@ -169,5 +169,5 @@ Collecta montre comment assembler des composants d'une application réelle en un
 ## Équipe
 
 - El Hamdani Fatima Zohra — [GitHub](https://github.com/fatimazahra672)
-- Aya Bouibauan
-- Rachida Amourak
+- Aya Bouibauan — [GitHub](https://github.com/N-ostalgia)
+- Rachida Amourak — [GitHub](https://github.com/RACHIDAAMOURAK)
